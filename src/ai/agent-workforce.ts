@@ -30,7 +30,6 @@ export type AgentCapabilityId =
   | 'quotation_agent'
   | 'crm_followup_agent'
   | 'whatsapp_agent'
-  | 'voice_agent'
   | 'order_delivery_agent'
   | 'payment_agent'
   | 'approval_agent'
@@ -92,14 +91,6 @@ export const WORKFORCE_REGISTRY: Record<AgentCapabilityId, AgentDefinition> = {
     defaultName: 'WhatsApp Dispatcher',
     scope: 'Inbound webhook parsing, outbound message dispatch, delivery status tracking, media handling',
     responsibilities: ['Deduplicate inbound webhooks', 'Deliver formatted messages', 'Track read receipts'],
-    canApproveRestrictedActions: false
-  },
-  voice_agent: {
-    id: 'voice_agent',
-    title: 'Voice Calling Agent',
-    defaultName: 'Voice Assistant',
-    scope: 'Inbound/outbound call handling, speech transcription, language detection, appointment capture',
-    responsibilities: ['Greet callers in preferred language', 'Transcribe call audio', 'Sync summary to CRM'],
     canApproveRestrictedActions: false
   },
   order_delivery_agent: {

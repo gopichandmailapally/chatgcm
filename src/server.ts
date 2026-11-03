@@ -9,7 +9,6 @@ import { crmRouter } from './api/crm-routes.js';
 import { calculatorRouter } from './api/calculator-routes.js';
 import { adminRouter } from './api/admin-routes.js';
 import { whatsappRouter } from './api/whatsapp-routes.js';
-import { voiceRouter } from './api/voice-routes.js';
 import { startFollowUpScheduler } from './cron/follow-up-engine.js';
 import { requireAuth, requireTenantScope } from './middleware/auth.js';
 
@@ -66,7 +65,6 @@ app.use('/api/chat', chatRouter);
 app.use('/api/whatsapp', whatsappRouter);
 app.use('/api/chat/whatsapp-webhook', whatsappRouter); // convenient alias
 app.use('/api/calc', calculatorRouter);
-app.use('/api/voice', voiceRouter);
 
 // 4B. Public Authentication Endpoint for Staff & Owner Command Center
 app.post('/api/admin/login', (req, res) => {
@@ -127,16 +125,6 @@ app.post('/api/admin/login', (req, res) => {
 // 5. Protected Administrative & CRM Routes (Enforces Authentication & RBAC Tenant Scope)
 app.use('/api/crm', requireAuth, requireTenantScope, crmRouter);
 app.use('/api/admin', requireAuth, adminRouter);
-
-// Direct 100% Self-Hosted AI Voice Calling Station
-app.get('/call', (req, res) => {
-  const callPath = path.join(publicDir, 'call.html');
-  if (fs.existsSync(callPath)) {
-    res.sendFile(callPath);
-  } else {
-    res.redirect('/');
-  }
-});
 
 // Root landing page (Phase 13: Serves public landing page, not redirecting to /admin/)
 app.get('/', (req, res) => {
