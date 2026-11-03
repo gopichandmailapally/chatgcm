@@ -7,7 +7,8 @@ import { Router } from 'express';
 import {
   handleInboundCallWebhook,
   handleCallTranscription,
-  listVoiceCallLogs
+  listVoiceCallLogs,
+  handleDirectVoiceTurn
 } from '../voice/voice-service.js';
 import { requireAuth } from '../middleware/auth.js';
 
@@ -71,6 +72,35 @@ voiceRouter.post('/transcription', (req, res) => {
     res.json(result);
   } catch (error: any) {
     console.error('[Voice Transcription Error]', error.message);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * 100% Direct Self-Hosted Voice Interaction Endpoint
+ * Allows web browser, mobile apps, or local PBX to converse directly with Chat GCM
+ * with zero reliance on third-party SaaS middleman wrappers.
+ */
+voiceRouter.post('/direct-turn', (req, res) => {
+  try {
+    const { sessionId, callSid, phone, userSpeech, language, websiteId, city } = req.body || {};
+    if (!userSpeech || typeof userSpeech !== 'string') {
+      return res.status(400).json({ success: false, error: 'Missing userSpeech text' });
+    }
+
+    const output = handleDirectVoiceTurn({
+      sessionId,
+      callSid,
+      phone,
+      userSpeech,
+      language: language || 'en',
+      websiteId,
+      city
+    });
+
+    res.json({ success: true, ...output });
+  } catch (error: any) {
+    console.error('[Direct Voice Turn Error]', error.message);
     res.status(500).json({ success: false, error: error.message });
   }
 });

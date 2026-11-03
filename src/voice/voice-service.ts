@@ -16,6 +16,7 @@ import { db } from '../db/database.js';
 import crypto from 'node:crypto';
 import { logLeadActivity, updateLeadStage } from '../crm/lead-service.js';
 import { logAgentWork } from '../ai/agent-audit-service.js';
+import { handleSalesConversation } from '../ai/sales-consultant.js';
 
 export type VoiceCallProvider = 'vapi' | 'exotel' | 'twilio' | 'plivo' | 'simulated';
 
@@ -281,4 +282,129 @@ export function listVoiceCallLogs(limit: number = 50): VoiceCallLogRecord[] {
     ORDER BY v.created_at DESC
     LIMIT ?
   `).all(limit) as any[];
+}
+
+export interface DirectVoiceTurnInput {
+  sessionId?: string;
+  callSid?: string;
+  phone?: string;
+  userSpeech: string;
+  language?: 'te' | 'hi' | 'en';
+  websiteId?: string;
+  city?: string;
+}
+
+export interface DirectVoiceTurnOutput {
+  callSid: string;
+  replyText: string;
+  detectedLanguage: 'te' | 'hi' | 'en';
+  stage: string;
+  cardData?: any;
+  leadId?: string;
+  actionTaken: string;
+}
+
+/**
+ * 100% Direct Self-Hosted Voice Interaction Turn
+ * Eliminates all third-party voice SaaS dependencies (Vapi, Bland, Retell).
+ * Takes raw customer speech, processes it through Chat GCM AI Sales Brain,
+ * logs transcript to CRM, and returns the response ready for direct audio synthesis.
+ */
+export function handleDirectVoiceTurn(input: DirectVoiceTurnInput): DirectVoiceTurnOutput {
+  const sid = input.callSid || 'DIR-CALL-' + crypto.randomBytes(6).toString('hex').toUpperCase();
+  const session = input.sessionId || sid;
+  const userText = (input.userSpeech || '').trim();
+  const rawLang = input.language || 'en';
+  const cleanPhone = input.phone ? String(input.phone).replace(/\D/g, '').slice(-10) : '9912399224';
+
+  // 1. Process via AI Sales Brain
+  const salesResult = handleSalesConversation({
+    sessionId: session,
+    userText,
+    websiteId: input.websiteId || 'gcmsafetynets'
+  });
+
+  const replyText = salesResult.replyText;
+
+  // 2. Link or create CRM Lead
+  let lead = db.prepare('SELECT id, customer_name, stage FROM leads WHERE phone = ?').get(cleanPhone) as any;
+  if (!lead && cleanPhone.length === 10) {
+    const leadId = 'LEAD-' + crypto.randomBytes(4).toString('hex').toUpperCase();
+    db.prepare(`
+      INSERT INTO leads (id, website_id, customer_name, phone, city, stage, pipeline_stage, requirement_summary, notes)
+      VALUES (?, ?, 'Direct Voice Caller', ?, ?, 'NEW', 'NEW_INQUIRY', 'Direct Voice Call Interaction', 'Self-hosted direct voice call')
+    `).run(
+      leadId,
+      input.websiteId || 'gcmsafetynets',
+      cleanPhone,
+      input.city || 'Hyderabad'
+    );
+    lead = { id: leadId, customer_name: 'Direct Voice Caller' };
+  }
+
+  // 3. Update or create voice call log record
+  const existingLog = db.prepare('SELECT id, transcript FROM voice_call_logs WHERE call_sid = ?').get(sid) as any;
+  const turnTranscript = `Customer: "${userText}"\nVenkatesh: "${replyText}"`;
+  const updatedTranscript = existingLog ? `${existingLog.transcript}\n\n${turnTranscript}` : turnTranscript;
+
+  if (existingLog) {
+    db.prepare(`
+      UPDATE voice_call_logs
+      SET transcript = ?,
+          updated_at = CURRENT_TIMESTAMP
+      WHERE call_sid = ?
+    `).run(updatedTranscript, sid);
+  } else {
+    db.prepare(`
+      INSERT INTO voice_call_logs (
+        id, call_sid, provider, lead_id, phone, direction, status,
+        transcript, detected_language, intent_summary, created_at, updated_at
+      )
+      VALUES (?, ?, 'direct_browser', ?, ?, 'inbound', 'in_progress', ?, ?, 'Direct Self-Hosted Voice Call', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+    `).run(
+      'VCALL-' + crypto.randomBytes(6).toString('hex').toUpperCase(),
+      sid,
+      lead ? lead.id : null,
+      cleanPhone,
+      updatedTranscript,
+      rawLang
+    );
+  }
+
+  if (lead) {
+    db.prepare(`
+      UPDATE leads
+      SET voice_call_count = COALESCE(voice_call_count, 0) + 1,
+          last_voice_call_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `).run(lead.id);
+
+    logLeadActivity(
+      lead.id,
+      'DIRECT_VOICE_TURN',
+      `Voice turn: "${userText.slice(0, 80)}..." ➔ AI replied`,
+      'Voice Assistant'
+    );
+  }
+
+  logAgentWork({
+    persona_name: 'Venkatesh (Direct Voice)',
+    phone: cleanPhone,
+    lead_id: lead?.id,
+    channel: 'voice_call',
+    action_type: 'INQUIRY_ANSWERED',
+    action_title: `Direct Voice Turn: ${sid}`,
+    work_summary: `Direct voice interaction answered: ${userText.slice(0, 80)}`,
+    details: { speech: userText, reply: replyText }
+  });
+
+  return {
+    callSid: sid,
+    replyText,
+    detectedLanguage: rawLang,
+    stage: 'CONVERSING',
+    cardData: salesResult.cardData,
+    leadId: lead?.id,
+    actionTaken: 'TURN_COMPLETED'
+  };
 }

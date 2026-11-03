@@ -406,7 +406,12 @@
             <span class="gcm-status-dot"></span> Online • Instant Calculation & Quotes
           </div>
         </div>
-        <button type="button" class="gcm-close-btn" id="gcm-close-modal" aria-label="Close">&times;</button>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <a href="https://chatgcm.in/call" target="_blank" title="Call AI Consultant Directly (100% Self-Hosted Voice)" style="color:#10b981;background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.3);padding:4px 10px;border-radius:8px;text-decoration:none;font-size:12px;font-weight:700;display:flex;align-items:center;gap:4px;">
+            📞 Call
+          </a>
+          <button type="button" class="gcm-close-btn" id="gcm-close-modal" aria-label="Close">&times;</button>
+        </div>
       </div>
 
       <div class="gcm-chat-body" id="gcm-chat-messages">

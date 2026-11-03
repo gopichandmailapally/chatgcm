@@ -22,7 +22,8 @@ import {
 import {
   handleInboundCallWebhook,
   handleCallTranscription,
-  listVoiceCallLogs
+  listVoiceCallLogs,
+  handleDirectVoiceTurn
 } from '../src/voice/voice-service.js';
 import {
   createOwnerApprovalRequest,
@@ -267,5 +268,25 @@ describe('🤖 Phase 2, 6, 11 & 13: Multi-Agent Workforce, Voice, and Floor Guar
     assert.match(receivedPayload, /APPROVAL_DECIDED/);
     assert.match(receivedPayload, /owner_macbook_air/);
     console.log('   ✅ PASS: Real-time broadcast successfully synchronized to owner devices.');
+  });
+
+  it('9. Direct Self-Hosted Voice Turn: Processes speech without third party SaaS and logs to CRM', () => {
+    const directSid = 'DIR-TEST-' + Date.now();
+    const result = handleDirectVoiceTurn({
+      callSid: directSid,
+      userSpeech: 'What is the price of invisible grills in Hyderabad?',
+      language: 'en',
+      phone: '9912399224'
+    });
+
+    assert.ok(result.callSid);
+    assert.ok(result.replyText);
+    assert.match(result.replyText, /balcony|dimensions|square feet|feet|invisible grill|SFT/i);
+
+    const log = db.prepare('SELECT * FROM voice_call_logs WHERE call_sid = ?').get(directSid) as any;
+    assert.ok(log, 'Direct voice turn must be logged in database');
+    assert.strictEqual(log.provider, 'direct_browser');
+    assert.match(log.transcript, /invisible grills/i);
+    console.log('   ✅ PASS: 100% self-hosted direct voice turn verified with zero third-party dependencies.');
   });
 });

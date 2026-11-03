@@ -128,6 +128,16 @@ app.post('/api/admin/login', (req, res) => {
 app.use('/api/crm', requireAuth, requireTenantScope, crmRouter);
 app.use('/api/admin', requireAuth, adminRouter);
 
+// Direct 100% Self-Hosted AI Voice Calling Station
+app.get('/call', (req, res) => {
+  const callPath = path.join(publicDir, 'call.html');
+  if (fs.existsSync(callPath)) {
+    res.sendFile(callPath);
+  } else {
+    res.redirect('/');
+  }
+});
+
 // Root landing page (Phase 13: Serves public landing page, not redirecting to /admin/)
 app.get('/', (req, res) => {
   const indexPath = path.join(publicDir, 'index.html');
