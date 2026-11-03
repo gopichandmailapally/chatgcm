@@ -150,6 +150,16 @@ export function initDatabase() {
       FOREIGN KEY (website_id) REFERENCES websites(id)
     );
 
+    -- Ensure deduplicated session_ids before enforcing unique index
+    DELETE FROM conversations 
+    WHERE id NOT IN (
+      SELECT id FROM (
+        SELECT id, ROW_NUMBER() OVER (PARTITION BY session_id ORDER BY updated_at DESC, created_at DESC, rowid DESC) as rn 
+        FROM conversations
+      ) WHERE rn = 1
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_conversations_session_id ON conversations(session_id);
+
     -- 9. Formal Quotations
     CREATE TABLE IF NOT EXISTS quotations (
       id TEXT PRIMARY KEY,

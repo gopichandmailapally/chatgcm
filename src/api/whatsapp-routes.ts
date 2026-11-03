@@ -332,7 +332,8 @@ whatsappRouter.post('/webhook', (req, res) => {
       history.push(aiMsgObj);
 
       // Save updated history
-      if (conv) {
+      const existingConv = db.prepare('SELECT id FROM conversations WHERE session_id = ?').get(sessionId) as any;
+      if (existingConv) {
         db.prepare(`
           UPDATE conversations 
           SET messages = ?, last_receipt_status = 'sent', updated_at = CURRENT_TIMESTAMP 
@@ -342,6 +343,10 @@ whatsappRouter.post('/webhook', (req, res) => {
         db.prepare(`
           INSERT INTO conversations (id, website_id, channel, session_id, messages, human_takeover, last_receipt_status)
           VALUES (?, ?, 'whatsapp', ?, ?, 0, 'sent')
+          ON CONFLICT(session_id) DO UPDATE SET
+            messages = excluded.messages,
+            last_receipt_status = excluded.last_receipt_status,
+            updated_at = CURRENT_TIMESTAMP
         `).run('CONV-' + Date.now().toString(36), resolvedWebsiteId, sessionId, JSON.stringify(history));
       }
 
@@ -592,7 +597,8 @@ whatsappRouter.post('/conversations/:phone/send', async (req, res) => {
     };
     history.push(newMsg);
 
-    if (conv) {
+    const existingConv = db.prepare('SELECT id FROM conversations WHERE session_id = ?').get(sessionId) as any;
+    if (existingConv) {
       db.prepare(`
         UPDATE conversations 
         SET messages = ?, updated_at = CURRENT_TIMESTAMP, human_takeover = 1, last_receipt_status = 'sent' 
@@ -602,6 +608,11 @@ whatsappRouter.post('/conversations/:phone/send', async (req, res) => {
       db.prepare(`
         INSERT INTO conversations (id, website_id, channel, session_id, messages, human_takeover, last_receipt_status)
         VALUES (?, ?, 'whatsapp', ?, ?, 1, 'sent')
+        ON CONFLICT(session_id) DO UPDATE SET
+          messages = excluded.messages,
+          human_takeover = 1,
+          last_receipt_status = excluded.last_receipt_status,
+          updated_at = CURRENT_TIMESTAMP
       `).run('CONV-' + Date.now().toString(36), 'gcmsafetynets', sessionId, JSON.stringify(history));
     }
 
@@ -789,7 +800,8 @@ whatsappRouter.post('/conversations/:phone/send-bank-details', async (req, res) 
     };
     history.push(newMsg);
 
-    if (conv) {
+    const existingConv = db.prepare('SELECT id FROM conversations WHERE session_id = ?').get(sessionId) as any;
+    if (existingConv) {
       db.prepare(`
         UPDATE conversations 
         SET messages = ?, updated_at = CURRENT_TIMESTAMP, human_takeover = 1, last_receipt_status = 'sent' 
@@ -799,6 +811,11 @@ whatsappRouter.post('/conversations/:phone/send-bank-details', async (req, res) 
       db.prepare(`
         INSERT INTO conversations (id, website_id, channel, session_id, messages, human_takeover, last_receipt_status)
         VALUES (?, 'gcmsafetynets', 'whatsapp', ?, ?, 1, 'sent')
+        ON CONFLICT(session_id) DO UPDATE SET
+          messages = excluded.messages,
+          human_takeover = 1,
+          last_receipt_status = excluded.last_receipt_status,
+          updated_at = CURRENT_TIMESTAMP
       `).run('CONV-' + Date.now().toString(36), sessionId, JSON.stringify(history));
     }
 

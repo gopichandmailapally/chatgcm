@@ -354,6 +354,7 @@ export function saveConversationState(sessionId: string, state: ConversationStat
       db.prepare(`
         INSERT INTO conversations (id, website_id, session_id, state, messages)
         VALUES (?, 'gcm-enterprises', ?, ?, '[]')
+        ON CONFLICT(session_id) DO UPDATE SET state = excluded.state, updated_at = CURRENT_TIMESTAMP
       `).run(convId, sessionId, payload);
     }
   } catch (err: any) {

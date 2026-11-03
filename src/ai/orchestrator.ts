@@ -198,8 +198,9 @@ export async function processUserMessage(req: ChatRequest): Promise<ChatResponse
     db.prepare(`
       INSERT INTO conversations (id, website_id, channel, session_id, messages, active_agent_id)
       VALUES (?, ?, ?, ?, ?, 'sales_agent')
+      ON CONFLICT(session_id) DO UPDATE SET updated_at = CURRENT_TIMESTAMP
     `).run(newConvId, websiteId, channel, sessionId, '[]');
-    conversation = { id: newConvId, website_id: websiteId, channel, session_id: sessionId, messages: '[]' };
+    conversation = db.prepare('SELECT * FROM conversations WHERE session_id = ?').get(sessionId) as any;
   } else {
     try {
       history = JSON.parse(conversation.messages || '[]');
