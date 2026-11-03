@@ -197,16 +197,21 @@ export async function runFollowUpCycle(): Promise<void> {
 }
 
 export function startFollowUpScheduler(intervalMinutes: number = 15): void {
+  if (process.env.NODE_ENV === 'test') {
+    return;
+  }
   console.log(`⏱️ [Follow-Up Engine] Scheduled to run every ${intervalMinutes} minutes.`);
   // Initial run after 30 seconds
-  setTimeout(() => {
+  const initTimer = setTimeout(() => {
     runFollowUpCycle().catch(console.error);
   }, 30000);
+  initTimer.unref();
 
   // Periodic interval
-  setInterval(() => {
+  const intervalTimer = setInterval(() => {
     runFollowUpCycle().catch(console.error);
   }, intervalMinutes * 60 * 1000);
+  intervalTimer.unref();
 }
 
 export const startFollowUpEngine = startFollowUpScheduler;

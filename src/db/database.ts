@@ -412,6 +412,28 @@ export function initDatabase() {
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY (device_id) REFERENCES authorized_devices(device_id) ON DELETE CASCADE
     );
+
+    -- 27. Voice Call Interaction Logs (Phase 11 — AI Voice Calling System)
+    CREATE TABLE IF NOT EXISTS voice_call_logs (
+      id TEXT PRIMARY KEY,
+      call_sid TEXT UNIQUE,
+      provider TEXT NOT NULL DEFAULT 'vapi', -- 'vapi', 'exotel', 'twilio', 'plivo'
+      lead_id TEXT,
+      phone TEXT NOT NULL,
+      direction TEXT NOT NULL DEFAULT 'inbound', -- 'inbound', 'outbound'
+      status TEXT NOT NULL DEFAULT 'initiated', -- 'initiated', 'ringing', 'in_progress', 'completed', 'failed', 'busy', 'no_answer'
+      duration_seconds INTEGER DEFAULT 0,
+      recording_url TEXT,
+      transcript TEXT,
+      detected_language TEXT DEFAULT 'en', -- 'te', 'hi', 'en'
+      intent_summary TEXT,
+      qualification_data TEXT, -- JSON
+      callback_requested_at DATETIME,
+      human_handoff INTEGER DEFAULT 0,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE SET NULL
+    );
   `);
 
   // Safe column migrations for existing databases
@@ -477,7 +499,15 @@ export function initDatabase() {
     { table: 'owner_approvals', col: 'decided_by_device_id', def: 'TEXT' },
     { table: 'owner_approvals', col: 'decided_by_user', def: 'TEXT' },
     { table: 'leads', col: 'auto_follow_up_paused', def: 'INTEGER DEFAULT 0' },
-    { table: 'leads', col: 'payment_verification_status', def: 'TEXT DEFAULT "NONE"' }
+    { table: 'leads', col: 'payment_verification_status', def: 'TEXT DEFAULT "NONE"' },
+    // Phase 2: Autonomous Multi-Agent Workforce Concurrency & Ownership
+    { table: 'conversations', col: 'active_agent_id', def: 'TEXT DEFAULT "reception_agent"' },
+    { table: 'conversations', col: 'active_agent_name', def: 'TEXT DEFAULT "Venkatesh"' },
+    { table: 'conversations', col: 'agent_lock_expires_at', def: 'INTEGER DEFAULT 0' },
+    { table: 'conversations', col: 'handoff_history', def: 'TEXT DEFAULT "[]"' },
+    // Phase 11: AI Voice Calling tracking
+    { table: 'leads', col: 'voice_call_count', def: 'INTEGER DEFAULT 0' },
+    { table: 'leads', col: 'last_voice_call_at', def: 'DATETIME' }
   ];
 
   for (const mig of schemaMigrations) {

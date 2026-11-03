@@ -9,6 +9,7 @@ import { crmRouter } from './api/crm-routes.js';
 import { calculatorRouter } from './api/calculator-routes.js';
 import { adminRouter } from './api/admin-routes.js';
 import { whatsappRouter } from './api/whatsapp-routes.js';
+import { voiceRouter } from './api/voice-routes.js';
 import { startFollowUpScheduler } from './cron/follow-up-engine.js';
 import { requireAuth, requireTenantScope } from './middleware/auth.js';
 
@@ -65,6 +66,7 @@ app.use('/api/chat', chatRouter);
 app.use('/api/whatsapp', whatsappRouter);
 app.use('/api/chat/whatsapp-webhook', whatsappRouter); // convenient alias
 app.use('/api/calc', calculatorRouter);
+app.use('/api/voice', voiceRouter);
 
 // 4B. Public Authentication Endpoint for Staff & Owner Command Center
 app.post('/api/admin/login', (req, res) => {

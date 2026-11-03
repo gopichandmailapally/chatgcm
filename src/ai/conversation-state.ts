@@ -90,6 +90,7 @@ export interface CustomerRequirementProfile {
   estimateStatus: 'NONE' | 'PRELIMINARY' | 'PREPARED' | 'OFFICIAL_QUOTE';
   approvalStatus: 'NONE' | 'PENDING' | 'APPROVED' | 'REJECTED';
   offeredDiscountPct?: number;
+  isAtFloorRate?: boolean;
   preferredAppointmentSlot?: string;
 }
 

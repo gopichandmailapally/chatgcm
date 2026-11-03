@@ -19,7 +19,7 @@ import {
   getNoWhatsAppAlerts
 } from '../crm/lead-service.js';
 import { getQuotationById, createQuotation } from '../crm/quotation-service.js';
-import { listPendingApprovals, decideOwnerApproval } from '../crm/approval-service.js';
+import { listPendingApprovals, decideOwnerApproval, subscribeApprovalsStream } from '../crm/approval-service.js';
 import { sendWhatsAppMessage, sendWhatsAppInteractiveButtons } from '../whatsapp/whatsapp-client.js';
 import { db } from '../db/database.js';
 
@@ -374,6 +374,31 @@ crmRouter.post('/quotations', async (req, res) => {
 });
 
 // ── 12. Owner Approvals & Device Management ──────────────────────────────────
+crmRouter.get('/approvals/stream', (req, res) => {
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  res.flushHeaders?.();
+
+  res.write(`data: ${JSON.stringify({ type: 'CONNECTED', timestamp: new Date().toISOString() })}\n\n`);
+
+  subscribeApprovalsStream(res);
+
+  const heartbeat = setInterval(() => {
+    try {
+      res.write(': heartbeat\n\n');
+    } catch {
+      clearInterval(heartbeat);
+    }
+  }, 15000);
+  heartbeat.unref();
+
+  req.on('close', () => {
+    clearInterval(heartbeat);
+  });
+});
+
 crmRouter.get('/approvals', (req, res) => {
   try {
     const approvals = listPendingApprovals();

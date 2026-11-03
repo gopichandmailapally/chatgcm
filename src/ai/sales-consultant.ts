@@ -396,14 +396,38 @@ export function handleSalesConversation(input: SalesConsultantInput): SalesConsu
 
   if (isAskingDiscount && (state.stage === 'ESTIMATE_PREPARED' || state.active_quote)) {
     if (state.active_product_category === 'pigeon_safety_net') {
+      if (state.profile.isAtFloorRate) {
+        state.stage = "QUOTATION_PENDING_APPROVAL";
+        saveConversationState(sessionId, state);
+        return {
+          replyText: "I'll check with my manager whether we can offer a better rate and update you."
+        };
+      }
+      state.profile.isAtFloorRate = true;
+      saveConversationState(sessionId, state);
       return {
         replyText: "We can offer an authorized direct-discount rate of ₹25/SFT for complete installation with SS 316 wire and 5-year warranty. Shall I update your estimate with this rate?"
       };
     } else {
       const currentOffered = state.profile.offeredDiscountPct || 0;
+
+      // Phase 6: Strictly prevent double discounting if already at authorized floor
+      if (state.profile.isAtFloorRate || currentOffered >= 5) {
+        state.stage = "QUOTATION_PENDING_APPROVAL";
+        saveConversationState(sessionId, state);
+        return {
+          replyText: lang === 'telugu'
+            ? "నేను ఇప్పటికే మా అధీకృత కనీస రేటును అందించాను సర్. దీనికంటే తక్కువ ప్రత్యేక రేటు కొరకు మా మేనేజింగ్ డైరెక్టర్ గారి అనుమతి కోసం అభ్యర్థన పంపాను. నిర్ణయం రాగానే మీకు తెలియజేస్తాను."
+            : "I have already reached our authorized floor rate for this specification, sir. To offer any further concession below this rate, I have submitted a special commercial request to our Managing Director for approval."
+        };
+      }
+
       let nextDiscount = 3; // First round: 3%
       if (currentOffered === 3) nextDiscount = 4; // Second round: 4%
-      else if (currentOffered >= 4) nextDiscount = 5; // Third round: 5% max
+      else if (currentOffered >= 4) {
+        nextDiscount = 5; // Third round: 5% max
+        state.profile.isAtFloorRate = true;
+      }
 
       state.profile.offeredDiscountPct = nextDiscount;
       saveConversationState(sessionId, state);

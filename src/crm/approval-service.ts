@@ -10,6 +10,36 @@ import { db } from '../db/database.js';
 import crypto from 'node:crypto';
 import { updateLeadStage, logLeadActivity } from './lead-service.js';
 
+// Connected SSE clients across the 4 authorized owner devices
+const approvalSseClients = new Set<any>();
+
+export function subscribeApprovalsStream(res: any) {
+  approvalSseClients.add(res);
+  if (typeof res.on === 'function') {
+    res.on('close', () => {
+      approvalSseClients.delete(res);
+    });
+  }
+}
+
+export function broadcastApprovalEvent(event: {
+  type: 'APPROVAL_REQUESTED' | 'APPROVAL_DECIDED' | 'DEVICE_SYNC';
+  approvalId: string;
+  decision?: string;
+  decidedByDeviceId?: string;
+  decidedByUser?: string;
+  data?: any;
+}) {
+  const payload = `data: ${JSON.stringify(event)}\n\n`;
+  for (const client of approvalSseClients) {
+    try {
+      client.write(payload);
+    } catch {
+      approvalSseClients.delete(client);
+    }
+  }
+}
+
 export interface CreateApprovalInput {
   leadId: string;
   quotationId?: string;
@@ -40,7 +70,16 @@ export function createOwnerApprovalRequest(input: CreateApprovalInput) {
     'AI Sales Brain'
   );
 
-  return db.prepare('SELECT * FROM owner_approvals WHERE id = ?').get(id) as any;
+  const created = db.prepare('SELECT * FROM owner_approvals WHERE id = ?').get(id) as any;
+
+  // Broadcast to all 4 enrolled owner devices
+  broadcastApprovalEvent({
+    type: 'APPROVAL_REQUESTED',
+    approvalId: id,
+    data: created
+  });
+
+  return created;
 }
 
 export function decideOwnerApproval(
@@ -118,7 +157,19 @@ export function decideOwnerApproval(
     }
   }
 
-  return db.prepare('SELECT * FROM owner_approvals WHERE id = ?').get(approvalId);
+  const updatedApproval = db.prepare('SELECT * FROM owner_approvals WHERE id = ?').get(approvalId);
+
+  // Broadcast decision atomically to all 4 enrolled owner devices in real-time
+  broadcastApprovalEvent({
+    type: 'APPROVAL_DECIDED',
+    approvalId,
+    decision,
+    decidedByDeviceId: deviceId || 'PRIMARY_PORTAL',
+    decidedByUser: approverUser,
+    data: updatedApproval
+  });
+
+  return updatedApproval;
 }
 
 export function listPendingApprovals() {

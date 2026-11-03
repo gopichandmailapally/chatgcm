@@ -1,4 +1,5 @@
 import { handleSalesConversation } from './sales-consultant.js';
+import { acquireConversationLock, releaseConversationLock, getActiveAgent, executeAgentHandoff } from './agent-workforce.js';
 
 export function cleanCustomerDisplayName(rawName?: string): string {
   if (!rawName) return 'Sir/Madam';
@@ -193,10 +194,12 @@ export async function processUserMessage(req: ChatRequest): Promise<ChatResponse
   let history: any[] = [];
 
   if (!conversation) {
+    const newConvId = 'CONV-' + crypto.randomBytes(4).toString('hex');
     db.prepare(`
-      INSERT INTO conversations (id, website_id, channel, session_id, messages)
-      VALUES (?, ?, ?, ?, ?)
-    `).run('CONV-' + crypto.randomBytes(4).toString('hex'), websiteId, channel, sessionId, '[]');
+      INSERT INTO conversations (id, website_id, channel, session_id, messages, active_agent_id)
+      VALUES (?, ?, ?, ?, ?, 'sales_agent')
+    `).run(newConvId, websiteId, channel, sessionId, '[]');
+    conversation = { id: newConvId, website_id: websiteId, channel, session_id: sessionId, messages: '[]' };
   } else {
     try {
       history = JSON.parse(conversation.messages || '[]');
@@ -204,6 +207,9 @@ export async function processUserMessage(req: ChatRequest): Promise<ChatResponse
       history = [];
     }
   }
+
+  // Phase 2: Acquire conversation concurrency lock for active primary responding agent
+  acquireConversationLock(conversation.id, 'sales_agent', 15000);
 
   // Append User Message to history (prevent duplicate if already appended by caller)
   const lastMsg = history[history.length - 1];
@@ -563,6 +569,9 @@ Here are our verified company bank credentials for booking your order with ${bra
     SET messages = ?, updated_at = CURRENT_TIMESTAMP 
     WHERE session_id = ?
   `).run(JSON.stringify(history), sessionId);
+
+  // Phase 2: Release conversation concurrency lock
+  releaseConversationLock(conversation.id, 'sales_agent');
 
   return {
     sessionId,
