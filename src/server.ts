@@ -8,15 +8,18 @@ import { chatRouter } from './api/chat-routes.js';
 import { crmRouter } from './api/crm-routes.js';
 import { calculatorRouter } from './api/calculator-routes.js';
 import { adminRouter } from './api/admin-routes.js';
+import { gcmAiRouter } from './api/gcm-ai-routes.js';
 import { whatsappRouter } from './api/whatsapp-routes.js';
 import { startFollowUpScheduler } from './cron/follow-up-engine.js';
 import { requireAuth, requireTenantScope } from './middleware/auth.js';
+import { seedGcmAiGovernanceDefaults } from './ai/gcm-ai-governance.js';
 
 dotenv.config({ path: '/var/www/chatgcm.in/.env' });
 dotenv.config();
 
-// 1. Initialize Master Database
+// 1. Initialize Master Database & GCM-AI Governance Defaults
 initDatabase();
+seedGcmAiGovernanceDefaults();
 
 export const app = express();
 const PORT = process.env.PORT ? Number(process.env.PORT) : 3020;
@@ -51,13 +54,20 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Admin-Key', 'X-API-Key', 'X-Bridge-Token', 'X-Website-Id']
 }));
 
-app.use(express.json({ limit: '10mb' }));
+app.use(express.json({ limit: '25mb' }));
 app.use(express.urlencoded({ extended: true }));
 
 // 3. Static Assets (Command Center Dashboard, Widget JS, Demo)
 const publicDir = process.env.PUBLIC_DIR || (fs.existsSync('/var/www/chatgcm.in/public') ? '/var/www/chatgcm.in/public' : path.resolve(process.cwd(), 'public'));
 if (fs.existsSync(publicDir)) {
-  app.use(express.static(publicDir));
+  app.use(express.static(publicDir, {
+    setHeaders: (res, filePath) => {
+      if (filePath.includes("/admin/")) {
+        res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+        res.setHeader("Pragma", "no-cache");
+      }
+    }
+  }));
 }
 
 // 4. Public API Routes (Customer Chat & WhatsApp Webhook)
@@ -124,7 +134,13 @@ app.post('/api/admin/login', (req, res) => {
 
 // 5. Protected Administrative & CRM Routes (Enforces Authentication & RBAC Tenant Scope)
 app.use('/api/crm', requireAuth, requireTenantScope, crmRouter);
+app.use('/api/admin/gcm-ai', requireAuth, gcmAiRouter);
 app.use('/api/admin', requireAuth, adminRouter);
+
+// Disable legacy demo.html storefront — redirect to login portal
+app.get('/demo.html', (_req, res) => {
+  res.redirect(302, '/login.html');
+});
 
 // Root landing page (Phase 13: Serves public landing page, not redirecting to /admin/)
 app.get('/', (req, res) => {

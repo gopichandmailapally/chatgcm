@@ -5,35 +5,35 @@
 
 /* ── 1. DESIGN TOKENS & SYSTEM VARIABLES ──────────────────────────────────── */
 :root {
-  /* Surface Palette */
-  --bg-canvas: #090d16;
-  --bg-surface: #0f172a;
-  --bg-surface-elevated: #141e33;
-  --bg-card: #131c31;
-  --bg-card-hover: #182542;
-  --bg-card-active: #1e2e50;
-  --bg-input: #0b1120;
-  --bg-dropdown: #111a2e;
-  --bg-glass: rgba(15, 23, 42, 0.85);
+  /* Surface Palette — Executive Light Pro Theme (GCM Enterprises Standard) */
+  --bg-canvas: #f1f5f9;
+  --bg-surface: #ffffff;
+  --bg-surface-elevated: #f8fafc;
+  --bg-card: #ffffff;
+  --bg-card-hover: #f8fafc;
+  --bg-card-active: #eff6ff;
+  --bg-input: #f8fafc;
+  --bg-dropdown: #ffffff;
+  --bg-glass: rgba(255, 255, 255, 0.94);
 
   /* Border Tokens */
-  --border-subtle: rgba(255, 255, 255, 0.07);
-  --border-default: rgba(255, 255, 255, 0.12);
-  --border-strong: rgba(255, 255, 255, 0.2);
-  --border-focus: #3b82f6;
-  --border-accent: rgba(59, 130, 246, 0.35);
+  --border-subtle: #e2e8f0;
+  --border-default: #cbd5e1;
+  --border-strong: #94a3b8;
+  --border-focus: #2563eb;
+  --border-accent: rgba(37, 99, 235, 0.35);
 
   /* Text & Content Tokens */
-  --text-primary: #f8fafc;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
-  --text-disabled: #475569;
-  --text-inverse: #090d16;
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #475569;
+  --text-disabled: #94a3b8;
+  --text-inverse: #ffffff;
 
   /* Brand & Status Accents */
-  --primary: #2563eb;
-  --primary-hover: #1d4ed8;
-  --primary-glow: rgba(37, 99, 235, 0.25);
+  --primary: #dc2626;
+  --primary-hover: #b91c1c;
+  --primary-glow: rgba(220, 38, 38, 0.18);
 
   --accent-green: #10b981;
   --accent-green-dark: #059669;
@@ -58,9 +58,9 @@
   --accent-purple: #8b5cf6;
   --accent-purple-dark: #7c3aed;
 
-  /* Typography Scale */
-  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  /* Typography Scale (Apple SF Pro System Font) */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   /* Radii */
   --radius-xs: 4px;
@@ -91,16 +91,17 @@
 }
 
 html, body {
-  height: 100%;
+  height: 100vh;
+  max-height: 100vh;
   width: 100%;
   overflow: hidden;
   background-color: var(--bg-canvas);
   color: var(--text-primary);
   font-family: var(--font-sans);
-  font-size: 13.5px;
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 1.55;
+  -webkit-font-smoothing: auto;
 }
 
 input, button, select, textarea {
@@ -125,30 +126,31 @@ a:hover {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.15);
+  background: rgba(79, 70, 229, 0.25);
   border-radius: var(--radius-full);
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.28);
+  background: rgba(79, 70, 229, 0.48);
 }
 
 /* ── 3. APPLICATION SHELL ─────────────────────────────────────────────────── */
 .app-layout {
   display: flex;
   height: 100vh;
-  width: 100vw;
+  max-height: 100vh;
+  width: 100%;
   overflow: hidden;
-  background: radial-gradient(circle at 10% 10%, rgba(37, 99, 235, 0.05) 0%, transparent 40%),
-              radial-gradient(circle at 90% 90%, rgba(16, 185, 129, 0.04) 0%, transparent 40%),
-              var(--bg-canvas);
+  background: var(--bg-canvas);
 }
 
 /* Sidebar */
 .sidebar {
   width: var(--sidebar-width);
+  position: sticky;
+  top: 0;
   height: 100vh;
-  background: var(--bg-surface);
-  border-right: 1px solid var(--border-subtle);
+  background: #ffffff;
+  border-right: 1px solid #e2e8f0;
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
@@ -156,6 +158,7 @@ a:hover {
   overflow-x: hidden;
   z-index: 100;
   transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 2px 0 10px rgba(15, 23, 42, 0.03);
 }
 
 .sidebar-backdrop {
@@ -369,7 +372,9 @@ a:hover {
 .main-content {
   flex: 1;
   min-width: 0;
+  min-height: 0;
   height: 100vh;
+  max-height: 100vh;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -629,18 +634,21 @@ a:hover {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: 8px 16px 12px;
-  gap: 8px;
-  overflow: hidden;
-}
-
-.content-wrapper:not(.hub-mode) {
+  padding: 20px 24px 36px;
+  gap: 16px;
   overflow-y: auto;
+  overflow-x: hidden;
 }
 
-/* Full-Screen Workspace Containment for Multi-Agent Inbox */
-.content-wrapper:has(#tab-whatsapp-hub.active),
-.content-wrapper.hub-mode {
+.content-wrapper:not(.hub-mode),
+.content-wrapper:not(:has(#tab-whatsapp-hub.active)) {
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  scrollbar-gutter: stable;
+}
+
+/* Full-Screen Workspace Containment ONLY for Multi-Agent WhatsApp Inbox */
+.content-wrapper:has(#tab-whatsapp-hub.active) {
   padding: 8px 14px 10px;
   overflow: hidden !important;
 }
@@ -746,6 +754,13 @@ a:hover {
 
 .tab-panel.active {
   display: flex;
+}
+
+.tab-panel.active:not(#tab-whatsapp-hub) {
+  flex: 1 0 auto;
+  height: auto;
+  overflow: visible;
+  padding-bottom: 32px;
 }
 
 /* ── 6. MULTI-AGENT INBOX (3-REGION WORKSPACE) ────────────────────────────── */
@@ -2300,6 +2315,116 @@ a:hover {
   .kanban-board-5cols {
     grid-template-columns: repeat(5, 240px);
   }
+  html, body, .app-layout, .main-content {
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+  }
+  .top-bar h1 {
+    font-size: 17px !important;
+  }
+  .studio-form-grid, .sandbox-grid, .kb-split-grid, .studio-split-grid, .studio-kpi-grid, .meta-status-cards-grid,
+  .tab-panel [style*="grid-template-columns"] {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 12px !important;
+  }
+  .studio-panel-card, .card, .glass-card, .stat-card {
+    padding: 14px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+  }
+  .btn {
+    white-space: normal !important;
+    max-width: 100% !important;
+    height: auto !important;
+    line-height: 1.35 !important;
+  }
+  .wa-hub-layout,
+  .wa-hub-layout.details-collapsed,
+  .wa-hub-layout.mobile-chat-open,
+  .wa-hub-layout.details-open {
+    grid-template-columns: minmax(0, 1fr) !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  .wa-hub-layout .wa-customer-panel {
+    display: none !important;
+  }
+  .wa-chat-window, .wa-threads-sidebar {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+  .wa-chat-header-row {
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+  }
+  .wa-quick-chips {
+    overflow-x: auto !important;
+    flex-wrap: nowrap !important;
+    -webkit-overflow-scrolling: touch;
+  }
+  .wa-scroll-bottom-btn {
+    bottom: 14px !important;
+    right: 14px !important;
+    font-size: 11px !important;
+    padding: 6px 10px !important;
+  }
+}
+
+.sidebar-header {
+  background: linear-gradient(135deg, #ffffff 0%, #eef2ff 100%) !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+}
+
+/* ── Native Mobile App Bottom Navigation Bar (v18) ─────────────────────── */
+.mobile-app-bottom-nav {
+  display: none;
+}
+@media (max-width: 768px) {
+  .main-content {
+    padding-bottom: 64px !important;
+  }
+  .mobile-app-bottom-nav {
+    display: flex !important;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 64px;
+    background: rgba(255, 255, 255, 0.98);
+    backdrop-filter: blur(14px);
+    border-top: 1px solid #e2e8f0;
+    box-shadow: 0 -6px 24px rgba(15, 23, 42, 0.08);
+    z-index: 9999;
+    justify-content: space-around;
+    align-items: center;
+    padding: 4px 6px;
+  }
+  .mnav-btn {
+    flex: 1;
+    background: none;
+    border: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    color: #64748b;
+    font-size: 11px;
+    font-weight: 700 !important;
+    padding: 6px 2px;
+    border-radius: 12px;
+    cursor: pointer;
+  }
+  .mnav-btn i {
+    font-size: 17px;
+  }
+  .mnav-btn.active {
+    color: #4f46e5;
+    background: #eef2ff;
+  }
 }
 
 /* Viewports <= 480px / 390px / 360px (Standard Mobile) */
@@ -2330,4 +2455,986 @@ a:hover {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   GCM-AI PRO VOICE & GOVERNANCE STUDIO (Spacious Modern Software UI)
+   ══════════════════════════════════════════════════════════════════════════════ */
+#tab-gcm-ai-studio {
+  font-size: 14px;
+  line-height: 1.55;
+  color: #e2e8f0;
+}
+
+.studio-header-card {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+  padding: 22px 24px;
+  margin-bottom: 20px;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.96), rgba(30, 41, 59, 0.92));
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  border-radius: 14px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+
+.studio-header-title {
+  margin: 0 0 6px 0;
+  font-size: 19px;
+  font-weight: 700;
+  color: #f8fafc;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.studio-header-meta {
+  font-size: 13.5px;
+  color: #94a3b8;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.studio-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.studio-actions-row .btn {
+  padding: 9px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 9px;
+}
+
+.studio-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.studio-kpi-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 16px 18px;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.studio-kpi-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(148, 163, 184, 0.35);
+}
+
+.studio-kpi-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.studio-kpi-val {
+  font-size: 24px;
+  font-weight: 700;
+  color: #f8fafc;
+  margin-top: 6px;
+}
+
+.studio-tabs-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 20px;
+  padding: 10px 12px;
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+}
+
+.studio-tab-btn {
+  padding: 10px 16px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #cbd5e1;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.studio-tab-btn:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+}
+
+.studio-tab-btn.active {
+  background: linear-gradient(135deg, #2563eb, #1d4ed8);
+  color: #fff;
+  border-color: rgba(96, 165, 250, 0.5);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+}
+
+.studio-panel-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  padding: 22px 24px;
+  margin-bottom: 20px;
+}
+
+.studio-panel-card h4 {
+  margin: 0 0 8px 0;
+  font-size: 16.5px;
+  font-weight: 700;
+  color: #f8fafc;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.studio-panel-desc {
+  margin: 0 0 18px 0;
+  font-size: 13.5px;
+  color: #94a3b8;
+}
+
+.studio-split-grid {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+@media (max-width: 1024px) {
+  .studio-split-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.studio-chat-window {
+  background: rgba(2, 6, 23, 0.55);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 18px;
+  min-height: 360px;
+  max-height: 460px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.studio-msg {
+  max-width: 86%;
+  padding: 13px 16px;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.studio-msg.user {
+  align-self: flex-end;
+  background: rgba(37, 99, 235, 0.22);
+  border: 1px solid rgba(59, 130, 246, 0.4);
+  color: #f8fafc;
+}
+
+.studio-msg.agent {
+  align-self: flex-start;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  color: #f8fafc;
+}
+
+.studio-msg-meta {
+  font-size: 12px;
+  color: #94a3b8;
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.studio-inspector-box {
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  border-radius: 12px;
+  padding: 18px 20px;
+}
+
+.studio-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+#tab-gcm-ai-studio .form-control {
+  font-size: 14px;
+  padding: 10px 13px;
+  min-height: 42px;
+  border-radius: 9px;
+}
+
+.studio-list-item {
+  padding: 16px 18px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.5);
+  border: 1px solid var(--border-subtle);
+  margin-bottom: 12px;
+  font-size: 14px;
+}
+
+.studio-list-item:last-child {
+  margin-bottom: 0;
+}
+
+/* ── Executive Light Pro Overrides (GCM.enterprises Standard) ──────────────── */
+.internal-system-header-strip {
+  background: linear-gradient(90deg, #0f172a 0%, #1e293b 100%) !important;
+  color: #f8fafc !important;
+}
+.top-bar {
+  background: #ffffff !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+}
+.top-bar h1 { color: #0f172a !important; }
+.top-bar p { color: #475569 !important; }
+.nav-item { color: #334155 !important; font-weight: 600 !important; }
+.nav-item:hover { background: #f1f5f9 !important; color: #0f172a !important; }
+.nav-item.active {
+  background: #fef2f2 !important;
+  color: #dc2626 !important;
+  border-left: 3px solid #dc2626 !important;
+}
+.form-control, select.form-control, input.form-control, textarea.form-control {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border: 1px solid #cbd5e1 !important;
+}
+.form-control:focus {
+  border-color: #2563eb !important;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12) !important;
+}
+.btn-outline {
+  background: #ffffff !important;
+  color: #1e293b !important;
+  border: 1px solid #cbd5e1 !important;
+}
+.btn-outline:hover { background: #f8fafc !important; border-color: #94a3b8 !important; }
+
+#tab-gcm-ai-studio { color: #0f172a !important; }
+.studio-header-card {
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%) !important;
+  border: none !important;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12) !important;
+}
+.studio-kpi-card, .studio-panel-card {
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05) !important;
+}
+.studio-kpi-label { color: #475569 !important; }
+.studio-kpi-val, .studio-panel-card h4 { color: #0f172a !important; }
+.studio-panel-desc { color: #475569 !important; }
+.studio-tabs-bar {
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04) !important;
+}
+.studio-tab-btn { color: #334155 !important; }
+.studio-tab-btn:hover { background: #f1f5f9 !important; color: #0f172a !important; }
+.studio-tab-btn.active {
+  background: #dc2626 !important;
+  color: #ffffff !important;
+  border-color: #dc2626 !important;
+  box-shadow: 0 4px 12px rgba(220, 38, 38, 0.25) !important;
+}
+.studio-chat-window {
+  background: #f8fafc !important;
+  border: 1px solid #cbd5e1 !important;
+}
+.studio-msg.user {
+  background: #eff6ff !important;
+  border: 1px solid #bfdbfe !important;
+  color: #0f172a !important;
+}
+.studio-msg.agent {
+  background: #ecfdf5 !important;
+  border: 1px solid #a7f3d0 !important;
+  color: #0f172a !important;
+}
+.studio-msg-meta { color: #475569 !important; }
+.studio-inspector-box {
+  background: #f8fafc !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #0f172a !important;
+}
+.studio-inspector-box h4 { color: #0f172a !important; }
+.studio-list-item {
+  background: #f8fafc !important;
+  border: 1px solid #e2e8f0 !important;
+  color: #0f172a !important;
+}
+.custom-table, .table-card, .stat-card {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #e2e8f0 !important;
+}
+.custom-table th {
+  background: #f8fafc !important;
+  color: #334155 !important;
+  border-bottom: 2px solid #e2e8f0 !important;
+}
+.custom-table td { color: #0f172a !important; border-bottom: 1px solid #f1f5f9 !important; }
+
+
+/* ── Complete Executive Light Pro Theme Fixes (All Tabs & Inbox) ────────────── */
+.internal-system-header-strip {
+  background: linear-gradient(90deg, #1e3a8a 0%, #0f172a 100%) !important;
+  color: #f8fafc !important;
+  border-bottom: 1px solid #1e40af !important;
+}
+.internal-system-header-strip .internal-company,
+.internal-system-header-strip .internal-scope,
+.internal-system-header-strip .internal-expiry,
+.internal-system-header-strip .free-settlement,
+.internal-system-header-strip .operator-badge {
+  color: #e2e8f0 !important;
+}
+.internal-system-header-strip .internal-pill {
+  background: #2563eb !important;
+  color: #ffffff !important;
+}
+
+/* Sidebar Footer Cards (Clean Light Pro instead of dull gray) */
+.sidebar-footer {
+  background: #f8fafc !important;
+  border-top: 1px solid #e2e8f0 !important;
+}
+.internal-system-sidebar-card {
+  background: #eff6ff !important;
+  border: 1px solid #bfdbfe !important;
+  color: #1e3a8a !important;
+}
+.internal-system-sidebar-card strong { color: #1e3a8a !important; }
+.internal-system-sidebar-card span,
+.internal-system-sidebar-card small { color: #475569 !important; }
+.cloud-status-card {
+  background: #ecfdf5 !important;
+  border: 1px solid #a7f3d0 !important;
+}
+.cloud-status-card strong { color: #065f46 !important; }
+.cloud-status-card small { color: #047857 !important; }
+
+/* Comfortable, Larger Buttons */
+.btn {
+  padding: 9px 16px !important;
+  font-size: 13.5px !important;
+  border-radius: 8px !important;
+}
+.btn-sm {
+  padding: 7px 13px !important;
+  font-size: 13px !important;
+  border-radius: 7px !important;
+}
+
+/* Fix White-on-White Headings & Dark Log Boxes across ALL Tabs */
+.kanban-view-header h3,
+.table-header-bar h3,
+.section-header h3,
+.tab-panel h3,
+.tab-panel h4 {
+  color: #0f172a !important;
+}
+#meta-ping-output {
+  background: #f8fafc !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #0f172a !important;
+  font-size: 13px !important;
+}
+.kpi-grid .stat-card,
+.stats-grid .stat-card {
+  min-width: 0;
+  padding: 16px 18px !important;
+}
+.stat-card .stat-value {
+  font-size: 18px !important;
+  line-height: 1.35 !important;
+  word-break: break-word;
+}
+
+/* WhatsApp Multi-Agent Shared Inbox (Full Light Pro Redesign) */
+.wa-hub-layout {
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 12px !important;
+}
+.wa-inbox-sidebar {
+  background: #ffffff !important;
+  border-right: 1px solid #e2e8f0 !important;
+}
+.wa-inbox-header,
+.wa-inbox-search {
+  background: #f8fafc !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+  color: #0f172a !important;
+}
+.wa-inbox-header span,
+.wa-inbox-header strong {
+  color: #0f172a !important;
+}
+.wa-chat-item {
+  background: #ffffff !important;
+  border-bottom: 1px solid #f1f5f9 !important;
+  color: #0f172a !important;
+}
+.wa-chat-item:hover {
+  background: #f8fafc !important;
+}
+.wa-chat-item.active {
+  background: #eff6ff !important;
+  border-left: 3px solid #2563eb !important;
+}
+.wa-chat-item * {
+  color: #0f172a !important;
+}
+.wa-chat-item .wa-chat-preview,
+.wa-chat-item .wa-chat-time {
+  color: #475569 !important;
+}
+
+.wa-chat-window {
+  background: #f1f5f9 !important;
+}
+.wa-chat-header {
+  background: #ffffff !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+}
+.wa-user-title-row h4,
+.wa-user-meta-row {
+  color: #0f172a !important;
+}
+.wa-messages-container-wrap,
+.wa-messages-container {
+  background: #f1f5f9 !important;
+}
+.wa-message-bubble.incoming {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #0f172a !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05) !important;
+}
+.wa-message-bubble.incoming .wa-msg-text,
+.wa-message-bubble.incoming .wa-msg-meta {
+  color: #0f172a !important;
+}
+.wa-message-bubble.incoming .wa-msg-sender {
+  color: #2563eb !important;
+  font-weight: 700 !important;
+}
+.wa-message-bubble.outgoing {
+  background: #dcfce7 !important;
+  border: 1px solid #86efac !important;
+  color: #0f172a !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05) !important;
+}
+.wa-message-bubble.outgoing .wa-msg-text,
+.wa-message-bubble.outgoing .wa-msg-meta {
+  color: #0f172a !important;
+}
+.wa-message-bubble.outgoing .wa-msg-sender {
+  color: #047857 !important;
+  font-weight: 700 !important;
+}
+.wa-composer-area {
+  background: #ffffff !important;
+  border-top: 1px solid #e2e8f0 !important;
+}
+.wa-composer-input {
+  background: #f8fafc !important;
+  color: #0f172a !important;
+  border: 1px solid #cbd5e1 !important;
+}
+.wa-customer-panel {
+  background: #ffffff !important;
+  border-left: 1px solid #e2e8f0 !important;
+  color: #0f172a !important;
+}
+.wa-customer-panel-header,
+.customer-panel-header {
+  background: #f8fafc !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+}
+.customer-panel-header h4 {
+  color: #0f172a !important;
+}
+
+
+/* ==========================================================================
+   WORLD-CLASS FUTURISTIC LIGHT PRO DESIGN SYSTEM (2026 OVERHAUL)
+   Zero dull gray boxes, zero tiny 11px text, crisp typography & spacious UI
+   ========================================================================== */
+:root {
+  --futuristic-bg: #f4f7fe;
+  --futuristic-card: #ffffff;
+  --futuristic-border: #e2e8f0;
+  --futuristic-accent: #4f46e5;
+  --futuristic-accent-2: #06b6d4;
+  --futuristic-text: #0f172a;
+  --futuristic-muted: #475569;
+}
+
+body, .app-shell, .main-content {
+  background: var(--futuristic-bg) !important;
+  color: var(--futuristic-text) !important;
+  font-size: 14.5px !important;
+  line-height: 1.55 !important;
+}
+
+/* Crisp Modern Sidebar */
+.sidebar {
+  background: #ffffff !important;
+  border-right: 1px solid #e2e8f0 !important;
+  box-shadow: 4px 0 24px rgba(15, 23, 42, 0.04) !important;
+  width: 270px !important;
+}
+.nav-item {
+  font-size: 14px !important;
+  padding: 12px 16px !important;
+  margin: 4px 10px !important;
+  border-radius: 12px !important;
+  color: #1e293b !important;
+  transition: all 0.2s ease !important;
+}
+.nav-item:hover {
+  background: #eef2ff !important;
+  color: #4338ca !important;
+  transform: translateX(2px);
+}
+.nav-item.active {
+  background: linear-gradient(135deg, #4f46e5 0%, #2563eb 100%) !important;
+  color: #ffffff !important;
+  border-left: none !important;
+  box-shadow: 0 6px 16px rgba(79, 70, 229, 0.28) !important;
+}
+.nav-item.active i {
+  color: #ffffff !important;
+}
+
+/* Futuristic Header Strip & Top Bar */
+.internal-system-header-strip {
+  background: linear-gradient(90deg, #0f172a 0%, #1e1b4b 50%, #0f172a 100%) !important;
+  padding: 8px 20px !important;
+  font-size: 12.5px !important;
+}
+.top-bar {
+  background: rgba(255, 255, 255, 0.92) !important;
+  backdrop-filter: blur(12px);
+  padding: 16px 26px !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+}
+.top-bar h1 {
+  font-size: 22px !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.02em;
+}
+.top-bar p {
+  font-size: 13.5px !important;
+  color: #475569 !important;
+}
+
+/* Spacious Elevated Cards & Pure White Surfaces */
+.tab-panel {
+  padding: 22px 26px !important;
+  background: var(--futuristic-bg) !important;
+}
+.studio-panel-card,
+.table-card,
+.stat-card,
+.rag-card,
+.panel-card {
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 16px !important;
+  padding: 22px 24px !important;
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04) !important;
+  margin-bottom: 20px !important;
+}
+.studio-panel-card h4,
+.table-card h3,
+.tab-panel h3,
+.tab-panel h4 {
+  font-size: 18px !important;
+  font-weight: 700 !important;
+  color: #0f172a !important;
+}
+.studio-panel-desc,
+.tab-panel p {
+  font-size: 14px !important;
+  color: #475569 !important;
+}
+
+/* Large, Comfortable Inputs & Buttons */
+.form-control,
+select.form-control,
+input.form-control,
+textarea.form-control {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border: 1.5px solid #cbd5e1 !important;
+  border-radius: 10px !important;
+  padding: 10px 14px !important;
+  font-size: 14px !important;
+  min-height: 42px;
+}
+.btn {
+  padding: 10px 18px !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  border-radius: 10px !important;
+  gap: 8px !important;
+}
+.btn-sm {
+  padding: 8px 14px !important;
+  font-size: 13.5px !important;
+  border-radius: 9px !important;
+}
+.btn-primary {
+  background: linear-gradient(135deg, #4f46e5 0%, #2563eb 100%) !important;
+  border: none !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.25) !important;
+}
+.btn-green {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
+  border: none !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25) !important;
+}
+
+/* Studio Subtabs Pills */
+.studio-tabs-bar {
+  background: #ffffff !important;
+  border-radius: 14px !important;
+  padding: 8px !important;
+  gap: 8px !important;
+  border: 1px solid #e2e8f0 !important;
+}
+.studio-tab-btn {
+  padding: 10px 16px !important;
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  border-radius: 10px !important;
+}
+.studio-tab-btn.active {
+  background: linear-gradient(135deg, #4f46e5 0%, #2563eb 100%) !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.28) !important;
+}
+
+/* Tables: Spacious & High Contrast */
+.custom-table th {
+  background: #f8faff !important;
+  color: #1e293b !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  padding: 14px 16px !important;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.custom-table td {
+  padding: 14px 16px !important;
+  font-size: 14px !important;
+  color: #0f172a !important;
+  vertical-align: middle !important;
+}
+.custom-table tr:hover td {
+  background: #f8faff !important;
+}
+
+/* Sidebar Footer: Clean Pearl Gradient (Zero Dull Gray) */
+.sidebar-footer {
+  background: #ffffff !important;
+  border-top: 1px solid #e2e8f0 !important;
+  padding: 14px !important;
+}
+.internal-system-sidebar-card {
+  background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%) !important;
+  border: 1px solid #c7d2fe !important;
+  border-radius: 12px !important;
+  padding: 12px !important;
+}
+.cloud-status-card {
+  background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%) !important;
+  border: 1px solid #a7f3d0 !important;
+  border-radius: 12px !important;
+  padding: 12px !important;
+}
+
+/* Category Filter Pills for Customer Rates */
+.rates-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.rates-filter-pill {
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: #1e293b;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.rates-filter-pill:hover {
+  border-color: #4f46e5;
+  color: #4f46e5;
+}
+.rates-filter-pill.active {
+  background: #4f46e5;
+  border-color: #4f46e5;
+  color: #ffffff;
+}
+
+
+/* ── Fix Top-Left Logo Box, WhatsApp Dark List & API Setup Card Layout ─── */
+.sidebar-header,
+.brand-header,
+.sidebar-brand {
+  background: #ffffff !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+  padding: 18px 20px !important;
+}
+.sidebar-header *,
+.brand-header * {
+  color: #0f172a !important;
+}
+.sidebar-header .brand-sub,
+.sidebar-header small {
+  color: #4f46e5 !important;
+  font-weight: 700 !important;
+}
+
+/* Force Pure White WhatsApp Left Chat List */
+.wa-inbox-sidebar,
+.wa-chat-list,
+#wa-chat-list {
+  background: #ffffff !important;
+  color: #0f172a !important;
+}
+.wa-inbox-sidebar .wa-inbox-header,
+.wa-inbox-sidebar .wa-inbox-search {
+  background: #f8faff !important;
+}
+.wa-chat-item {
+  background: #ffffff !important;
+  border-bottom: 1px solid #eef2ff !important;
+}
+.wa-chat-item:hover {
+  background: #f8faff !important;
+}
+.wa-chat-item.active {
+  background: #eef2ff !important;
+  border-left: 4px solid #4f46e5 !important;
+}
+
+/* Fix Test WhatsApp API Setup 4 Top Cards (No squished 4-line phone wrapping) */
+#tab-meta-connection .stat-card,
+#tab-meta-connection .kpi-card {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  gap: 8px !important;
+  min-width: 0 !important;
+}
+#tab-meta-connection .stat-card *,
+#tab-meta-connection .kpi-card * {
+  white-space: normal !important;
+  word-break: normal !important;
+}
+
+
+/* ── WhatsApp Threads Sidebar Pure White Light Pro Fix ─────────────────── */
+.wa-threads-sidebar,
+.wa-threads-list,
+#wa-threads-list {
+  background: #ffffff !important;
+  border-right: 1px solid #e2e8f0 !important;
+  color: #0f172a !important;
+}
+.wa-agent-filter-box,
+.wa-threads-header,
+.wa-search-box {
+  background: #f8faff !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+  color: #0f172a !important;
+}
+.wa-agent-filter-box span,
+.wa-threads-header h3 {
+  color: #0f172a !important;
+}
+.wa-search-box input {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border: 1.5px solid #cbd5e1 !important;
+  border-radius: 10px !important;
+  padding: 9px 12px !important;
+  font-size: 13.5px !important;
+}
+.wa-thread-item {
+  background: #ffffff !important;
+  border-bottom: 1px solid #eef2ff !important;
+  color: #0f172a !important;
+  padding: 12px 14px !important;
+}
+.wa-thread-item:hover {
+  background: #f8faff !important;
+}
+.wa-thread-item.active {
+  background: #eef2ff !important;
+  border-left: 4px solid #4f46e5 !important;
+}
+.wa-thread-item * {
+  color: #0f172a !important;
+}
+.wa-thread-item .wa-thread-preview,
+.wa-thread-item .wa-thread-time {
+  color: #475569 !important;
+}
+
+/* ── Fixed Viewport Scroll Containment + Light Pro Quick Chips ─────────── */
+.wa-quick-chips {
+  background: #f8faff !important;
+  border-top: 1px solid #e2e8f0 !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+  padding: 8px 14px !important;
+  flex-shrink: 0 !important;
+}
+.wa-chip {
+  background: #ffffff !important;
+  color: #334155 !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 999px !important;
+  font-weight: 600 !important;
+}
+.wa-chip:hover {
+  background: #eef2ff !important;
+  color: #4338ca !important;
+  border-color: #818cf8 !important;
+}
+.wa-customer-panel {
+  height: 100% !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+}
+
+/* ── Apple SF Pro Bold Typography Upgrade (v14) ────────────────────────── */
+html, body, .app-layout, .main-content, input, button, select, textarea {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", system-ui, sans-serif !important;
+  -webkit-font-smoothing: auto !important;
+}
+body, p, span, td, input, select, textarea, label, .wa-message-bubble, .wa-thread-preview {
+  font-weight: 500 !important;
+}
+h1, h2, h3, h4, h5, strong, b, th, .top-bar h1, .nav-item, .btn, .wa-thread-name, .stat-details h3 {
+  font-weight: 700 !important;
+}
+
+
+/* ── v26 Clean Executive Brand & Studio Polish ── */
+.sidebar .brand {
+  background: #ffffff !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+  padding: 18px 18px 16px !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+}
+.sidebar .brand .brand-icon {
+  width: 42px !important;
+  height: 42px !important;
+  border-radius: 12px !important;
+  background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.22) !important;
+}
+.sidebar .brand .brand-icon i {
+  color: #ffffff !important;
+  font-size: 18px !important;
+}
+.sidebar .brand .brand-text h2 {
+  color: #0f172a !important;
+  font-weight: 800 !important;
+  font-size: 18px !important;
+  margin: 0 !important;
+}
+.sidebar .brand .brand-text span {
+  color: #2563eb !important;
+  font-weight: 700 !important;
+  font-size: 10px !important;
+  letter-spacing: 0.6px !important;
+  text-transform: uppercase !important;
+}
+.studio-header-card {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border: 1px solid #e2e8f0 !important;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04) !important;
+}
+.studio-header-title {
+  color: #0f172a !important;
+}
+.studio-header-meta {
+  color: #475569 !important;
+}
+
+.btn-reopen-topic {
+  background: #eff6ff !important;
+  color: #1d4ed8 !important;
+  border: 1px solid #bfdbfe !important;
+  cursor: pointer !important;
+  transition: all 0.18s ease !important;
+}
+.btn-reopen-topic:hover {
+  background: #2563eb !important;
+  color: #ffffff !important;
+  border-color: #2563eb !important;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(37, 99, 235, 0.25) !important;
+}
+.btn-new-topic-action {
+  background: #ecfdf5 !important;
+  color: #047857 !important;
+  border: 1px solid #a7f3d0 !important;
+  cursor: pointer !important;
+  transition: all 0.18s ease !important;
+}
+.btn-new-topic-action:hover {
+  background: #059669 !important;
+  color: #ffffff !important;
+  border-color: #059669 !important;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(5, 150, 105, 0.25) !important;
 }

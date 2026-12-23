@@ -196,6 +196,13 @@ function switchTab(tabId) {
     p.classList.toggle('active', p.id === `tab-${tabId}`);
   });
 
+  // Hide repetitive 167/13/100/0 KPI strip on non-CRM tabs so each page stays clean
+  const kpiStrip = document.querySelector('.kpi-grid');
+  if (kpiStrip) {
+    const showKpiTabs = new Set(['leads', 'quotations', 'kanban', 'logistics', 'websites']);
+    kpiStrip.style.display = showKpiTabs.has(tabId) ? '' : 'none';
+  }
+
   // Update Header Titles
   const headers = {
     'whatsapp-hub': [
@@ -241,6 +248,14 @@ function switchTab(tabId) {
     'agent-audit': [
       'Regional Agent Performance & Real-Time Audit Trail',
       'Audit log of regional human personas defending RUSSEA™ registered trademark and driving sales'
+    ],
+    'gcm-ai-studio': [
+      'GCM-AI Voice Studio & 7-Milestone Governance Plan',
+      'Owner Telugu Teaching Studio, Multilingual Bundles, Deterministic Pricing, Call Audit, Regression & Deployment Gate'
+    ],
+    'customer-rates': [
+      'Customer Rates & AI Negotiation Rules',
+      'Master Supply-Only, Supply+Install, Labor, Turf, Grills & Hangers rates synced live to AI Voice & Chat'
     ]
   };
 
@@ -259,7 +274,7 @@ function switchTab(tabId) {
   } else {
     if (contentWrapper) contentWrapper.classList.remove('hub-mode');
     if (globalStats) {
-      if (tabId === 'meta-connection' || tabId === 'catalog-syncer') {
+      if (tabId === 'meta-connection' || tabId === 'catalog-syncer' || tabId === 'gcm-ai-studio') {
         globalStats.style.display = 'none';
       } else {
         globalStats.style.display = 'grid';
@@ -289,6 +304,10 @@ function switchTab(tabId) {
     loadAgentPerformance();
   } else if (tabId === 'catalog-syncer') {
     loadCatalogItems();
+  } else if (tabId === 'gcm-ai-studio') {
+    loadGcmAiStudio();
+  } else if (tabId === 'customer-rates') {
+    loadNegotiationRatesTable();
   }
 }
 
@@ -1245,7 +1264,7 @@ async function syncAllWebsitesKnowledge() {
 }
 
 function openWhatsAppChatFor(phone) {
-  switchTab('whatsapp-hub');
+  switchTab('gcm-ai-studio');
   selectConversation(phone);
 }
 
@@ -1652,7 +1671,7 @@ async function submitQuickCallLead() {
     alert(`🚀 Success! AI Coordinator connected on WhatsApp with ${customerName} (+91 ${phone.replace(/\D/g, '').slice(-10)}).`);
     // Jump straight to conversation
     selectConversation(phone);
-    switchTab('whatsapp-hub');
+    switchTab('gcm-ai-studio');
   } catch (err) {
     alert('Error creating lead: ' + err.message);
   }
@@ -2113,7 +2132,7 @@ function filterLogsByAgent(agentName) {
 }
 
 function openWhatsAppForPhone(phoneClean) {
-  switchTab('whatsapp-hub');
+  switchTab('gcm-ai-studio');
   loadActiveChatMessages(phoneClean, true);
 }
 
@@ -3202,3 +3221,1535 @@ window.toggleTokenMask = toggleTokenMask;
 window.submitCustomerPanelNote = submitCustomerPanelNote;
 window.filterCatalogSearch = filterCatalogSearch;
 window.scrollToBottomSmooth = scrollToBottomSmooth;
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// GCM-AI VOICE STUDIO & 7-MILESTONE GOVERNANCE PLAN
+// ═══════════════════════════════════════════════════════════════════════════════
+let gcmAiLatestData = null;
+
+function switchGcmAiSubtab(sub, btnEl) {
+  document.querySelectorAll('.gcm-ai-subpanel').forEach(el => { el.style.display = 'none'; });
+  const target = document.getElementById(`gcm-ai-sub-${sub}`);
+  if (target) target.style.display = 'block';
+  if (btnEl && btnEl.parentElement) {
+    btnEl.parentElement.querySelectorAll('.studio-tab-btn, .brand-pill').forEach(b => b.classList.remove('active'));
+    btnEl.classList.add('active');
+  }
+}
+
+async function loadGcmAiStudio() {
+  try {
+    const res = await fetch('/api/admin/gcm-ai/overview');
+    const data = await res.json();
+    if (!data.success) throw new Error(data.error || 'Failed to load GCM-AI overview');
+    gcmAiLatestData = data;
+
+    const gate = data.gateStatus || {};
+    const badge = document.getElementById('gcm-ai-gate-badge');
+    if (badge) {
+      badge.textContent = gate.allowed_live_calls ? 'LIVE' : 'SAFE';
+      badge.className = 'badge ' + (gate.allowed_live_calls ? 'badge-green' : 'badge-amber');
+    }
+
+    const summaryEl = document.getElementById('gcm-ai-gate-summary');
+    if (summaryEl) {
+      const b = data.activeBundle || {};
+      summaryEl.innerHTML = `Active Bundle: <strong>${escapeHtml(b.bundle_version || 'v1.0.0')}</strong> • Model: <strong>${escapeHtml(data.modelfile?.modelName || 'gcm-sales:latest')}</strong> • Outbound Telephony: <strong style="color:${gate.allowed_live_calls ? '#10b981' : '#f59e0b'};">${gate.allowed_live_calls ? 'APPROVED LIVE' : escapeHtml(gate.reason || 'GATED')}</strong>`;
+    }
+
+    const s = data.stats || {};
+    const kpiGrid = document.getElementById('gcm-ai-kpi-grid');
+    if (kpiGrid) {
+      kpiGrid.innerHTML = [
+        ['Teaching Lessons', `${s.lessonsApproved || 0} / ${s.lessonsTotal || 0}`, '#38bdf8'],
+        ['Canonical Facts', `${s.factsTotal || 0} (5 langs)`, '#10b981'],
+        ['Knowledge Bundles', `${s.bundlesTotal || 0}`, '#a855f7'],
+        ['Approved SKUs', `${s.catalogSkus || 0}`, '#f59e0b'],
+        ['Call Audits', `${s.callAuditsTotal || 0}`, '#ec4899'],
+        ['Review Clips', `${s.reviewClipsTotal || 0}`, '#06b6d4'],
+      ].map(([lbl, val, col]) => `
+        <div class="studio-kpi-card" style="border-left:4px solid ${col};">
+          <div class="studio-kpi-label">${lbl}</div>
+          <div class="studio-kpi-val">${escapeHtml(String(val))}</div>
+        </div>
+      `).join('');
+    }
+
+    // Populate Lessons
+    const lessonsEl = document.getElementById('gcm-ai-lessons-list');
+    if (lessonsEl) {
+      lessonsEl.innerHTML = (data.lessons || []).length
+        ? data.lessons.map(l => `
+            <div class="studio-list-item" style="display:flex; justify-content:space-between; gap:14px; flex-wrap:wrap; align-items:center;">
+              <div style="flex:1; min-width:260px;">
+                <strong style="font-size:15px;">${escapeHtml(l.title)}</strong> <span class="badge badge-${l.status === 'approved' ? 'green' : 'amber'}">${escapeHtml(l.status)}</span>
+                <div style="color:#cbd5e1; margin-top:6px;">${escapeHtml(l.corrected_transcript)}</div>
+                <div style="font-size:12px; color:#94a3b8; margin-top:4px;">SHA-256: <code>${escapeHtml((l.audio_sha256 || '').slice(0, 16))}...</code> &bull; Version ${l.version}</div>
+              </div>
+              <div style="display:flex; gap:8px; align-items:center;">
+                ${l.status !== 'approved' ? `<button class="btn btn-sm btn-green" onclick="reviewGcmAiLesson('${l.id}','approved')">Approve</button>` : ''}
+                ${l.status !== 'rejected' ? `<button class="btn btn-sm btn-danger" onclick="reviewGcmAiLesson('${l.id}','rejected')">Reject</button>` : ''}
+              </div>
+            </div>`).join('')
+        : '<div style="color:#94a3b8;">No owner teaching lessons submitted yet.</div>';
+    }
+
+    // Populate Bundles & Facts
+    const bundlesEl = document.getElementById('gcm-ai-bundles-list');
+    if (bundlesEl) {
+      bundlesEl.innerHTML = (data.bundles || []).map(b => `
+        <div style="padding:8px 10px; border-bottom:1px solid var(--border-subtle); display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <div><strong>${escapeHtml(b.bundle_version)}</strong> <span class="badge badge-${b.status === 'active' ? 'green' : 'amber'}">${escapeHtml(b.status)}</span> — ${escapeHtml(b.notes || '')} <code style="font-size:11px;">${escapeHtml((b.snapshot_sha256 || '').slice(0, 14))}...</code></div>
+          ${b.status !== 'active' ? `<button class="btn btn-sm btn-secondary" onclick="rollbackGcmAiBundle('${b.bundle_version}')">Rollback</button>` : ''}
+        </div>`).join('');
+    }
+    const factsEl = document.getElementById('gcm-ai-facts-list');
+    if (factsEl) {
+      factsEl.innerHTML = (data.facts || []).map(f => `
+        <div style="padding:10px; border-bottom:1px solid var(--border-subtle);">
+          <strong>${escapeHtml(f.fact_id)}</strong> (${escapeHtml(f.category)}): ${escapeHtml(f.title)}
+          <div style="margin-top:4px; color:var(--text-muted); font-size:11px;">
+            TE: ${escapeHtml(f.renderings?.te || '-')}<br>
+            EN: ${escapeHtml(f.renderings?.en || '-')}<br>
+            HI: ${escapeHtml(f.renderings?.hi || '-')} | TA: ${escapeHtml(f.renderings?.ta || '-')} | KN: ${escapeHtml(f.renderings?.kn || '-')}
+          </div>
+        </div>`).join('');
+    }
+
+    // Populate Catalog & Deterministic SKU select
+    const skuSel = document.getElementById('det-sku');
+    if (skuSel) {
+      skuSel.innerHTML = (data.catalog || []).map(c => `<option value="${escapeHtml(c.sku)}">${escapeHtml(c.sku)} — ${escapeHtml(c.product_name)} (₹${(c.unit_rate_paise/100).toFixed(0)}/${c.unit})</option>`).join('');
+    }
+    const catEl = document.getElementById('gcm-ai-catalog-list');
+    if (catEl) {
+      catEl.innerHTML = (data.catalog || []).map(c => `
+        <div style="padding:8px 0; border-bottom:1px solid var(--border-subtle);">
+          <strong>${escapeHtml(c.sku)}</strong> — ${escapeHtml(c.product_name)} • Rate: ₹${(c.unit_rate_paise/100).toFixed(2)}/${escapeHtml(c.unit)} • Install: ₹${(c.installation_rate_paise/100).toFixed(2)} • GST ${c.gst_pct}% • Max Disc ${c.max_discount_pct}% • Valid till ${escapeHtml(c.valid_until)}
+        </div>`).join('');
+    }
+    loadNegotiationRatesTable();
+
+    // Audits & Clips (Clickable Call Timeline + Gap/Error Inspector)
+    const auditsEl = document.getElementById('gcm-ai-audits-list');
+    if (auditsEl) {
+      auditsEl.innerHTML = (data.callAudits || []).length
+        ? data.callAudits.map(a => {
+            const durSec = a.duration_ms ? Math.round(a.duration_ms / 1000) : 0;
+            return `<div onclick="inspectCallAuditTimeline('${escapeHtml(a.session_id)}')" style="padding:10px 12px; border-bottom:1px solid #e2e8f0; cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:10px; border-radius:8px;" onmouseover="this.style.background='#eef2ff'" onmouseout="this.style.background='transparent'">
+              <div>
+                <strong style="color:#0f172a;">${escapeHtml(a.phone || 'SIP-Inbound')}</strong>
+                <span class="badge badge-green" style="margin-left:6px;">${a.turn_count || 0} turns</span>
+                <span style="color:#475569; font-size:12px; margin-left:8px;">${durSec}s &bull; ${escapeHtml(a.started_utc || '')}</span>
+              </div>
+              <button class="btn btn-sm btn-primary" type="button">Inspect Timeline</button>
+            </div>`;
+          }).join('')
+        : '<div style="color:var(--text-muted);">No call audit sessions with transcripts logged yet.</div>';
+    }
+    const clipsEl = document.getElementById('gcm-ai-clips-list');
+    if (clipsEl) {
+      clipsEl.innerHTML = (data.reviewClips || []).length
+        ? data.reviewClips.map(c => `<div style="padding:8px 0; border-bottom:1px solid var(--border-subtle);"><strong>${escapeHtml(c.clip_id)}</strong> [${escapeHtml(c.source_language)} ${c.start_ms}-${c.end_ms}ms] • <span class="badge badge-amber">${escapeHtml(c.synthesized_audio_label)}</span><br>Orig: ${escapeHtml(c.original_transcript)} | TE: ${escapeHtml(c.telugu_translation)}</div>`).join('')
+        : '<div style="color:var(--text-muted);">No translated review clips queued yet.</div>';
+    }
+
+    // Regression Runs
+    const regEl = document.getElementById('gcm-ai-regression-list');
+    if (regEl) {
+      const latest = (data.regressionRuns || [])[0];
+      if (latest) {
+        const cases = JSON.parse(latest.results_json || '[]');
+        regEl.innerHTML = `<div style="margin-bottom:8px;">Run <strong>${escapeHtml(latest.run_id)}</strong> • Passed: <strong style="color:#10b981;">${latest.passed_cases}/${latest.total_cases}</strong> • Bundle: ${escapeHtml(latest.bundle_version)}</div>` +
+          cases.map(c => `<div style="padding:6px 8px; border-bottom:1px solid var(--border-subtle); display:flex; justify-content:space-between; gap:8px;">
+            <span><strong>${escapeHtml(c.case_id)}</strong> ${escapeHtml(c.name)} <span style="color:var(--text-muted);">(${escapeHtml(c.detail)})</span></span>
+            <span class="badge badge-${c.passed ? 'green' : 'danger'}">${c.passed ? 'PASS' : 'FAIL'}</span>
+          </div>`).join('');
+      }
+    }
+  } catch (err) {
+    console.error('GCM-AI Studio load error:', err);
+  }
+}
+
+async function submitGcmAiLesson() {
+  const title = document.getElementById('lesson-title')?.value.trim();
+  const author = document.getElementById('lesson-author')?.value.trim() || 'Owner';
+  const language = document.getElementById('lesson-lang')?.value || 'te';
+  const corrected_transcript = document.getElementById('lesson-transcript')?.value.trim();
+  if (!title || !corrected_transcript) return alert('Please enter lesson title and transcript.');
+  const res = await fetch('/api/admin/gcm-ai/lessons', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title, author, language, corrected_transcript })
+  });
+  const data = await res.json();
+  if (!data.success) return alert(data.error || 'Error saving lesson');
+  document.getElementById('lesson-title').value = '';
+  document.getElementById('lesson-transcript').value = '';
+  loadGcmAiStudio();
+}
+
+async function reviewGcmAiLesson(id, status) {
+  await fetch(`/api/admin/gcm-ai/lessons/${encodeURIComponent(id)}/review`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status, reviewed_by: 'Owner' })
+  });
+  loadGcmAiStudio();
+}
+
+async function publishGcmAiBundle() {
+  const notes = prompt('Release notes for new immutable bundle:', 'Updated owner rules & multilingual facts');
+  if (notes === null) return;
+  await fetch('/api/admin/gcm-ai/bundles/publish', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ published_by: 'Owner', notes })
+  });
+  loadGcmAiStudio();
+}
+
+async function rollbackGcmAiBundle(bundle_version) {
+  await fetch('/api/admin/gcm-ai/bundles/rollback', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ bundle_version })
+  });
+  loadGcmAiStudio();
+}
+
+async function runDeterministicQuote() {
+  const payload = {
+    sku: document.getElementById('det-sku')?.value,
+    length_ft: Number(document.getElementById('det-len')?.value || 0),
+    width_ft: Number(document.getElementById('det-wid')?.value || 0),
+    quantity: Number(document.getElementById('det-qty')?.value || 1),
+    discount_pct: Number(document.getElementById('det-disc')?.value || 0),
+    include_installation: Boolean(document.getElementById('det-install')?.checked),
+    language: document.getElementById('det-lang')?.value || 'te'
+  };
+  const res = await fetch('/api/admin/gcm-ai/quote', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+  const out = document.getElementById('det-quote-result');
+  if (out) {
+    out.innerHTML = data.success
+      ? `<div style="padding:10px; background:rgba(16,185,129,0.12); border:1px solid #10b981; border-radius:6px;"><strong>${escapeHtml(data.quote.rendered_quote)}</strong></div>`
+      : `<div style="padding:10px; background:rgba(239,68,68,0.12); border:1px solid #ef4444; border-radius:6px;">${escapeHtml(data.error)}</div>`;
+  }
+}
+
+async function runGcmAiRegression() {
+  await fetch('/api/admin/gcm-ai/regression/run', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ triggered_by: 'Owner' })
+  });
+  loadGcmAiStudio();
+}
+
+async function approveGcmAiGate(live) {
+  const latestRun = gcmAiLatestData?.regressionRuns?.[0];
+  if (!latestRun) return alert('Run the 10-point regression suite first.');
+  const res = await fetch('/api/admin/gcm-ai/deployment-gate/approve', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ approved_by: 'Owner', regression_run_id: latestRun.run_id, live_calls_enabled: live, expires_days: 14 })
+  });
+  const data = await res.json();
+  if (!data.success) alert(data.error || 'Gate approval failed');
+  loadGcmAiStudio();
+}
+
+async function toggleGcmAiEmergencyStop(enabled) {
+  await fetch('/api/admin/gcm-ai/deployment-gate/emergency-stop', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ enabled, actor: 'Owner' })
+  });
+  loadGcmAiStudio();
+}
+
+async function testGcmAiGuardrail() {
+  const text = document.getElementById('guardrail-test-input')?.value || '';
+  const res = await fetch('/api/admin/gcm-ai/guardrail/preview', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text, has_approved_quote: false })
+  });
+  const data = await res.json();
+  const out = document.getElementById('guardrail-test-output');
+  if (out) {
+    out.innerHTML = `<div style="padding:10px; background:rgba(0,0,0,0.2); border-radius:6px;">
+      Price Blocked: <strong>${data.price_blocked ? 'YES (' + escapeHtml(data.block_reason || '') + ')' : 'NO'}</strong><br>
+      Normalized Output: <strong>${escapeHtml(data.normalized_output || '')}</strong>
+    </div>`;
+  }
+}
+
+function getPracticeAgentLabel(lang) {
+  const map = {
+    auto: 'GCM Auto-Detect Agent (6 Languages)',
+    te: 'GCM Telugu Sales Agent (తెలుగు)',
+    en: 'GCM English Sales Agent',
+    hi: 'GCM Hindi Sales Agent (हिन्दी)',
+    ta: 'GCM Tamil Sales Agent (தமிழ்)',
+    kn: 'GCM Kannada Sales Agent (ಕನ್ನಡ)',
+    ml: 'GCM Malayalam Sales Agent (മലയാളം)',
+  };
+  return map[lang] || 'GCM Sales Agent';
+}
+
+let practiceLiveCallActive = false;
+
+function toggleLiveVoiceCall() {
+  const btn = document.getElementById('practice-live-call-btn');
+  if (practiceLiveCallActive) {
+    practiceLiveCallActive = false;
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    stopPracticeVoiceInput(false);
+    if (btn) {
+      btn.className = 'btn btn-green';
+      btn.innerHTML = '<i class="fas fa-phone-volume"></i> Start Live Voice Call';
+    }
+    return;
+  }
+  practiceLiveCallActive = true;
+  if (btn) {
+    btn.className = 'btn btn-danger';
+    btn.innerHTML = '<i class="fas fa-phone-slash"></i> End Live Voice Call';
+  }
+  startPracticeVoiceInput();
+}
+
+function updatePracticeAgentBanner(overrideLang) {
+  const lang = overrideLang || document.getElementById('practice-lang')?.value || 'auto';
+  const badge = document.getElementById('practice-active-agent-badge');
+  if (badge) badge.textContent = getPracticeAgentLabel(lang);
+}
+
+async function refreshVoiceBridgeStatus() {
+  const badge = document.getElementById('voice-bridge-live-badge');
+  const details = document.getElementById('voice-bridge-live-details');
+  if (!badge) return;
+  try {
+    const r = await fetch('/api/admin/gcm-ai/voice-bridge-status');
+    const d = await r.json();
+    if (d.ok) {
+      badge.textContent = `Asterisk PBX Online • AudioSocket :${d.audiosocket_port} • Recordings: ${d.recordings_count}`;
+      badge.style.background = '#dcfce7';
+      badge.style.color = '#065f46';
+      if (details) {
+        details.innerHTML = `
+          &bull; <strong>Test Voice Call Now:</strong> Click <strong>Start Live Voice Call</strong> above for a continuous hands-free spoken conversation (100% self-hosted, ₹0 cost).<br>
+          &bull; <strong>Self-Hosted Asterisk PBX (Live on VPS):</strong> SIP UDP <code>${escapeHtml(d.sip_host)}</code> (GoIP User: <code>${escapeHtml(d.goip_user)}</code>) &bull; Active Calls: <strong>${d.active_calls}</strong> &bull; Total Calls: <strong>${d.total_calls_handled}</strong> &bull; Auto-Recordings (<code>MixMonitor</code>): <strong>${d.recordings_count} WAV</strong>.`;
+      }
+    } else {
+      badge.textContent = 'Asterisk Bridge Offline';
+      badge.style.background = '#fee2e2';
+      badge.style.color = '#991b1b';
+    }
+  } catch {}
+}
+setTimeout(refreshVoiceBridgeStatus, 800);
+
+// ── Interactive Practice & Training Simulator ────────────────────────────────
+function quickPractice(text) {
+  const inp = document.getElementById('practice-input');
+  if (inp) { inp.value = text; sendPracticeTurn(); }
+}
+
+let practiceSessionId = 'PRACTICE-' + Date.now();
+let practiceVoiceRec = null;
+let practiceVoiceActive = false;
+let practiceVoiceTimer = null;
+let practiceVoiceSeconds = 0;
+let practiceFinalTranscript = '';
+
+function resetPracticeChat() {
+  practiceSessionId = 'PRACTICE-' + Date.now();
+  const log = document.getElementById('practice-chat-log');
+  if (log) {
+    log.innerHTML = `<div style="color:#475569; text-align:center; padding:40px 20px;">
+      <i class="fas fa-comments" style="font-size:28px; margin-bottom:10px; display:block; color:#2563eb;"></i>
+      Started a fresh practice session. Click a scenario or speak/type a customer message.
+    </div>`;
+  }
+}
+
+async function sendPracticeTurn() {
+  if (practiceVoiceActive) {
+    stopPracticeVoiceInput(false);
+  }
+  const inp = document.getElementById('practice-input');
+  const message = (inp?.value || '').trim();
+  if (!message) return;
+  const language = document.getElementById('practice-lang')?.value || 'te';
+  const product = document.getElementById('practice-product')?.value || '';
+  const log = document.getElementById('practice-chat-log');
+  if (inp) inp.value = '';
+
+  const res = await fetch('/api/admin/gcm-ai/practice-chat', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ session_id: practiceSessionId, message, language, product })
+  });
+  const d = await res.json();
+  if (!d.success) return alert(d.error || 'Practice turn failed');
+
+  if (log) {
+    if (log.innerText.includes('Click a quick test scenario') || log.innerText.includes('Started a fresh practice session')) log.innerHTML = '';
+    const effectiveLang = d.detected_language || language;
+    const agentLabel = getPracticeAgentLabel(effectiveLang);
+    updatePracticeAgentBanner(effectiveLang);
+    log.insertAdjacentHTML('beforeend', `
+      <div class="studio-msg user">
+        <div><strong>Customer (You - Testing):</strong> ${escapeHtml(message)}</div>
+      </div>
+      <div class="studio-msg agent">
+        <div><strong>${escapeHtml(agentLabel)} (${escapeHtml(d.bundle_version)}):</strong> ${escapeHtml(d.reply_text || '')}</div>
+        <div class="studio-msg-meta">
+          <button class="btn btn-sm btn-outline" onclick="speakStudioText(${JSON.stringify(d.spoken_telugu_normalized || d.reply_text || '')}, '${escapeHtml(effectiveLang)}')"><i class="fas fa-volume-high"></i> Listen</button>
+          <button class="btn btn-sm btn-outline" onclick="loadInlineCorrection(${JSON.stringify(message)}, ${JSON.stringify(d.reply_text || '')})"><i class="fas fa-pen"></i> Correct</button>
+        </div>
+      </div>`);
+    log.scrollTop = log.scrollHeight;
+    if (practiceLiveCallActive && typeof speakStudioText === 'function') {
+      const ttsText = d.spoken_telugu_normalized || d.reply_text || '';
+      if (ttsText) {
+        speakStudioText(ttsText, effectiveLang, () => {
+          if (practiceLiveCallActive) startPracticeVoiceInput();
+        });
+      }
+    }
+  }
+
+  const insp = document.getElementById('practice-inspector');
+  if (insp) {
+    const mem = d.context_memory || {};
+    const effectiveLang = d.detected_language || language;
+    const agentLabel = getPracticeAgentLabel(effectiveLang);
+    insp.innerHTML = `
+      <div style="display:grid; gap:10px;">
+        <div><strong>Active Agent:</strong> <span style="color:#2563eb; font-weight:600;">${escapeHtml(agentLabel)}</span></div>
+        <div><strong>Model / Bundle:</strong> ${escapeHtml(d.model_name)} &bull; <code>${escapeHtml(d.bundle_version)}</code></div>
+        <div><strong>Policy Triggered:</strong> <span class="badge badge-green">${escapeHtml(d.policy_used)}</span></div>
+        <div><strong>Remembered Context:</strong> Product: <code>${escapeHtml(mem.product || 'None')}</code> &bull; SFT: <code>${mem.sqft || 0}</code> &bull; Area: <code>${escapeHtml(mem.location || 'Unknown')}</code>${mem.scheduled_slot ? ` &bull; Visit: <code>${escapeHtml(mem.scheduled_slot)}</code>` : ''}</div>
+        <div><strong>Turn Type:</strong> <code>${escapeHtml(d.turn_classification)}</code> &bull; <strong>Consent:</strong> <code>${d.is_consent}</code></div>
+        <div><strong>Telugu TTS Spoken:</strong><div style="margin-top:4px; padding:10px 12px; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; color:#0f172a;">${escapeHtml(d.spoken_telugu_normalized || '')}</div></div>
+      </div>`;
+  }
+}
+
+function loadInlineCorrection(customerMsg, aiReply) {
+  const t = document.getElementById('inline-teach-title');
+  const b = document.getElementById('inline-teach-text');
+  if (t) t.value = `Correction: ${customerMsg.slice(0, 40)}`;
+  if (b) { b.value = `Customer: "${customerMsg}" | AI said: "${aiReply}" | Correct Telugu Reply: `; b.focus(); }
+}
+
+async function saveInlineTeaching() {
+  const title = document.getElementById('inline-teach-title')?.value.trim();
+  const corrected_transcript = document.getElementById('inline-teach-text')?.value.trim();
+  const language = document.getElementById('practice-lang')?.value || 'te';
+  if (!title || !corrected_transcript) return alert('Enter both title and corrected Telugu text.');
+  const res = await fetch('/api/admin/gcm-ai/lessons', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title, author: 'Owner', language, corrected_transcript })
+  });
+  const d = await res.json();
+  if (!d.success) return alert(d.error || 'Failed to save lesson');
+  await fetch(`/api/admin/gcm-ai/lessons/${encodeURIComponent(d.lesson.id)}/review`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status: 'approved', reviewed_by: 'Owner' })
+  });
+  document.getElementById('inline-teach-title').value = '';
+  document.getElementById('inline-teach-text').value = '';
+  alert('Saved & Approved! Now visible in 1. Telugu Teaching Studio.');
+  loadGcmAiStudio();
+}
+
+let _studioAudioPlayer = null;
+async function speakStudioText(text, lang, onDone) {
+  const clean = String(text || '').trim();
+  if (!clean) return;
+  try {
+    if (_studioAudioPlayer) { try { _studioAudioPlayer.pause(); } catch {} _studioAudioPlayer = null; }
+    const token = localStorage.getItem('gcm_admin_token') || '';
+    const res = await fetch('/api/admin/gcm-ai/tts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(token ? { 'Authorization': `Bearer ${token}` } : {}) },
+      body: JSON.stringify({ text: clean, lang: lang || 'te' })
+    });
+    if (!res.ok) throw new Error('TTS HTTP ' + res.status);
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const audio = new Audio(url);
+    _studioAudioPlayer = audio;
+    audio.onended = () => { URL.revokeObjectURL(url); if (typeof onDone === 'function') onDone(); };
+    audio.onerror = () => { URL.revokeObjectURL(url); if (typeof onDone === 'function') onDone(); };
+    await audio.play();
+  } catch (err) {
+    console.warn('Studio TTS playback failed:', err);
+    if (typeof onDone === 'function') onDone();
+  }
+}
+
+let practiceSilenceTimer = null;
+
+function setPracticeVoiceButtons(active) {
+  const startBtn = document.getElementById('practice-start-btn');
+  const stopBtn = document.getElementById('practice-stop-btn');
+  if (startBtn) {
+    startBtn.disabled = active;
+    startBtn.style.opacity = active ? '0.5' : '1';
+  }
+  if (stopBtn) {
+    stopBtn.disabled = !active;
+    stopBtn.style.opacity = active ? '1' : '0.5';
+  }
+}
+
+function stopPracticeVoiceInput(autoSend = false) {
+  practiceVoiceActive = false;
+  if (practiceVoiceTimer) { clearInterval(practiceVoiceTimer); practiceVoiceTimer = null; }
+  if (practiceSilenceTimer) { clearTimeout(practiceSilenceTimer); practiceSilenceTimer = null; }
+  if (practiceVoiceRec) {
+    try { practiceVoiceRec.stop(); } catch (e) {}
+  }
+  setPracticeVoiceButtons(false);
+  const statusEl = document.getElementById('practice-voice-status');
+  if (statusEl) statusEl.style.display = 'none';
+  const inp = document.getElementById('practice-input');
+  if (autoSend && inp && inp.value.trim()) {
+    sendPracticeTurn();
+  }
+}
+
+function startPracticeVoiceInput() {
+  if (practiceVoiceActive) return;
+  const statusEl = document.getElementById('practice-voice-status');
+  const inp = document.getElementById('practice-input');
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return alert('Continuous voice mic works in Google Chrome / Edge.');
+
+  practiceVoiceRec = new SR();
+  const lang = document.getElementById('practice-lang')?.value || 'te';
+  practiceVoiceRec.lang = lang === 'te' ? 'te-IN' : (lang === 'hi' ? 'hi-IN' : (lang === 'ta' ? 'ta-IN' : (lang === 'kn' ? 'kn-IN' : 'en-IN')));
+  practiceVoiceRec.continuous = true;
+  practiceVoiceRec.interimResults = true;
+  practiceFinalTranscript = '';
+  practiceVoiceSeconds = 0;
+  practiceVoiceActive = true;
+  setPracticeVoiceButtons(true);
+
+  if (statusEl) {
+    statusEl.style.display = 'block';
+    statusEl.textContent = '🔴 Listening (00:00) — Speak naturally; click Stop to review or Send Turn (auto-sends after 2.5s pause if enabled)...';
+  }
+  practiceVoiceTimer = setInterval(() => {
+    practiceVoiceSeconds++;
+    const mm = String(Math.floor(practiceVoiceSeconds / 60)).padStart(2, '0');
+    const ss = String(practiceVoiceSeconds % 60).padStart(2, '0');
+    if (statusEl) statusEl.textContent = `🔴 Listening (${mm}:${ss}) — Click Stop to review or Send Turn...`;
+  }, 1000);
+
+  practiceVoiceRec.onresult = (ev) => {
+    let interim = '';
+    for (let i = ev.resultIndex; i < ev.results.length; i++) {
+      const t = ev.results[i][0].transcript;
+      if (ev.results[i].isFinal) practiceFinalTranscript += t + ' ';
+      else interim += t;
+    }
+    const combined = (practiceFinalTranscript + interim).trim();
+    if (inp) inp.value = combined;
+
+    if (practiceSilenceTimer) clearTimeout(practiceSilenceTimer);
+    const autoEnabled = document.getElementById('practice-auto-silence')?.checked;
+    if (autoEnabled && combined.length > 0) {
+      practiceSilenceTimer = setTimeout(() => {
+        if (practiceVoiceActive) stopPracticeVoiceInput(true);
+      }, 2500);
+    }
+  };
+  practiceVoiceRec.onerror = () => {
+    if (practiceVoiceActive) stopPracticeVoiceInput(false);
+  };
+  practiceVoiceRec.start();
+}
+
+function togglePracticeVoiceInput() {
+  if (practiceVoiceActive) stopPracticeVoiceInput(true);
+  else startPracticeVoiceInput();
+}
+
+function teachFromPractice(customerMsg, aiReply) {
+  const pill = document.querySelector('#tab-gcm-ai-studio .studio-tab-btn:nth-child(2)');
+  switchGcmAiSubtab('lessons', pill);
+  const titleEl = document.getElementById('lesson-title');
+  const txtEl = document.getElementById('lesson-transcript');
+  if (titleEl) titleEl.value = `Correction for: ${customerMsg.slice(0, 40)}`;
+  if (txtEl) txtEl.value = `Customer: "${customerMsg}" | Previous AI: "${aiReply}" | Owner Correction: `;
+  txtEl?.focus();
+}
+
+
+let _cachedNegRates = [];
+let _activeNegCategory = 'ALL';
+
+function filterNegotiationRates(cat) {
+  _activeNegCategory = cat;
+  renderNegotiationRatesTargets();
+}
+
+function renderNegotiationRatesTargets() {
+  const targets = [
+    document.getElementById('customer-rates-master-table'),
+    document.getElementById('gcm-ai-negotiation-rates-list'),
+  ].filter(Boolean);
+  if (targets.length === 0) return;
+
+  const cats = ['ALL', ...Array.from(new Set(_cachedNegRates.map(r => r.category)))];
+  const filtered = _activeNegCategory === 'ALL'
+    ? _cachedNegRates
+    : _cachedNegRates.filter(r => r.category === _activeNegCategory);
+
+  const filterBarHtml = `
+    <div class="rates-filter-bar">
+      ${cats.map(c => {
+        const cnt = c === 'ALL' ? _cachedNegRates.length : _cachedNegRates.filter(r => r.category === c).length;
+        return `<button class="rates-filter-pill ${c === _activeNegCategory ? 'active' : ''}" onclick="filterNegotiationRates(${JSON.stringify(c)})">${escapeHtml(c === 'ALL' ? 'All Rates' : c)} (${cnt})</button>`;
+      }).join('')}
+    </div>`;
+
+  const renderTable = (pfx) => filterBarHtml + `
+    <table class="custom-table" style="width:100%;">
+      <thead>
+        <tr>
+          <th>Category, Product &amp; Specs</th>
+          <th>Warranty</th>
+          <th>Max Rate (₹)</th>
+          <th>Min Rate (₹)</th>
+          <th>Bulk SFT</th>
+          <th>Bulk Rate (₹)</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${filtered.map(row => `
+          <tr>
+            <td>
+              <span class="badge badge-blue" style="font-size:12px; margin-bottom:6px; display:inline-block;">${escapeHtml(row.category)}</span><br>
+              <strong style="font-size:15px; color:#0f172a;">${escapeHtml(row.product_name)}</strong>
+              <div style="font-size:13px; color:#475569; margin-top:4px;">${escapeHtml(row.thickness)} &bull; ${escapeHtml(row.mesh_gap)} (${escapeHtml(row.unit)}) &mdash; ${escapeHtml(row.notes || '')}</div>
+            </td>
+            <td><span class="badge ${row.warranty_years > 0 ? 'badge-green' : 'badge-amber'}" style="font-size:12.5px;">${row.warranty_years > 0 ? row.warranty_years + ' Years' : 'No Warranty'}</span></td>
+            <td><input id="${pfx}-max-${row.id}" type="number" step="0.5" class="form-control" style="width:110px; font-weight:700;" value="${row.max_rate_inr}"></td>
+            <td><input id="${pfx}-min-${row.id}" type="number" step="0.5" class="form-control" style="width:110px; font-weight:700;" value="${row.min_rate_inr}"></td>
+            <td><input id="${pfx}-bth-${row.id}" type="number" class="form-control" style="width:105px;" value="${row.bulk_sft_threshold}"></td>
+            <td><input id="${pfx}-brl-${row.id}" type="number" step="0.5" class="form-control" style="width:110px; font-weight:700;" value="${row.bulk_rate_inr}"></td>
+            <td><button class="btn btn-green" onclick="saveNegotiationRate(${row.id}, '${pfx}')"><i class="fas fa-save"></i> Save</button></td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>`;
+  targets.forEach((el, idx) => { el.innerHTML = renderTable('nr' + idx); });
+}
+
+async function loadNegotiationRatesTable() {
+  const targets = [
+    document.getElementById('customer-rates-master-table'),
+    document.getElementById('gcm-ai-negotiation-rates-list'),
+  ].filter(Boolean);
+  if (targets.length === 0) return;
+  try {
+    const r = await fetch('/api/admin/gcm-ai/negotiation-rates');
+    const d = await r.json();
+    if (!d.success || !Array.isArray(d.rates)) {
+      targets.forEach(el => { el.innerHTML = '<div style="color:#64748b;">Could not load negotiation rates.</div>'; });
+      return;
+    }
+    _cachedNegRates = d.rates;
+    const badge = document.getElementById('rates-count-badge');
+    if (badge) badge.textContent = String(d.rates.length);
+    renderNegotiationRatesTargets();
+  } catch (e) {
+    targets.forEach(el => { el.innerHTML = '<div style="color:#ef4444;">Failed to load rates.</div>'; });
+  }
+}
+
+async function saveNegotiationRate(id, pfx = 'nr0') {
+  const max_rate_inr = Number(document.getElementById(`${pfx}-max-${id}`)?.value);
+  const min_rate_inr = Number(document.getElementById(`${pfx}-min-${id}`)?.value);
+  const bulk_sft_threshold = Number(document.getElementById(`${pfx}-bth-${id}`)?.value);
+  const bulk_rate_inr = Number(document.getElementById(`${pfx}-brl-${id}`)?.value);
+  const r = await fetch(`/api/admin/gcm-ai/negotiation-rates/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ max_rate_inr, min_rate_inr, bulk_sft_threshold, bulk_rate_inr })
+  });
+  const d = await r.json();
+  if (d.success) {
+    loadNegotiationRatesTable();
+    alert('Rate updated! All AI Voice Calls & Chat will use the new rate immediately.');
+  } else {
+    alert(d.error || 'Update failed');
+  }
+}
+
+// ── Face-to-Face AI Coaching Studio (Continuous Dictation -> Draft Review -> Save) ──
+let _coachHistory = [];
+let _coachRec = null;
+let _coachDictating = false;
+let _coachTtsEnabled = true;
+let _coachBusy = false;
+
+function setCoachVoiceStatus(text, bg = '#eff6ff', fg = '#1d4ed8') {
+  const el = document.getElementById('coach-voice-status');
+  if (!el) return;
+  el.textContent = text;
+  el.style.background = bg;
+  el.style.color = fg;
+}
+
+function setCoachLiveTranscript(text) {
+  const el = document.getElementById('coach-live-transcript');
+  if (!el) return;
+  if (!text) {
+    el.style.display = 'none';
+    el.textContent = '';
+  } else {
+    el.style.display = 'block';
+    el.textContent = 'Hearing: ' + text;
+  }
+}
+
+function toggleCoachTts() {
+  _coachTtsEnabled = !_coachTtsEnabled;
+  if (!_coachTtsEnabled && window.speechSynthesis) window.speechSynthesis.cancel();
+  const btn = document.getElementById('coach-tts-toggle-btn');
+  if (btn) {
+    btn.innerHTML = _coachTtsEnabled
+      ? '<i class="fas fa-volume-up"></i> Read Replies: ON'
+      : '<i class="fas fa-volume-mute"></i> Read Replies: OFF';
+  }
+}
+
+let _coachAudioEl = null;
+let _coachSpeakToken = 0;
+let _coachAudioResolve = null;
+let _lastCoachReplyText = '';
+let _coachAudioPaused = false;
+let _coachRecPaused = false;
+
+function setPlayControlsVisible(active, paused = false) {
+  const pBtn = document.getElementById('coach-play-pause-btn');
+  const sBtn = document.getElementById('coach-play-stop-btn');
+  if (pBtn) {
+    pBtn.style.display = 'inline-flex';
+    pBtn.disabled = !active;
+    pBtn.style.opacity = active ? '1' : '0.55';
+    pBtn.innerHTML = paused ? '<i class="fas fa-play"></i> Resume Voice' : '<i class="fas fa-pause"></i> Pause Voice';
+  }
+  if (sBtn) {
+    sBtn.style.display = 'inline-flex';
+    sBtn.disabled = !active;
+    sBtn.style.opacity = active ? '1' : '0.55';
+  }
+}
+
+function toggleCoachPlayPause() {
+  if (!_coachAudioEl) return;
+  if (_coachAudioEl.paused) {
+    _coachAudioPaused = false;
+    _coachAudioEl.play();
+    setPlayControlsVisible(true, false);
+    setCoachVoiceStatus('Lalitha Speaking...', '#ecfdf5', '#047857');
+  } else {
+    _coachAudioPaused = true;
+    _coachAudioEl.pause();
+    setPlayControlsVisible(true, true);
+    setCoachVoiceStatus('Voice Paused', '#fffbeb', '#b45309');
+  }
+}
+
+function confirmClearCoachInput() {
+  const inp = document.getElementById('coach-chat-input');
+  if (!inp || !inp.value.trim()) return;
+  if (inp.value.trim().length > 20) {
+    if (!confirm('Clear the text in the training box?')) return;
+    if (!confirm('Confirm again: permanently clear this training text?')) return;
+  }
+  inp.value = '';
+}
+
+function splitTextIntoVoiceChunks(text, maxLen = 1100) {
+  const sentences = String(text || '').split(/(?<=[.!?\n|])\s+/);
+  const chunks = [];
+  let cur = '';
+  for (const s of sentences) {
+    if (!s) continue;
+    if ((cur + ' ' + s).trim().length > maxLen) {
+      if (cur.trim()) chunks.push(cur.trim());
+      if (s.length > maxLen) {
+        for (let k = 0; k < s.length; k += maxLen) chunks.push(s.slice(k, k + maxLen));
+        cur = '';
+      } else {
+        cur = s;
+      }
+    } else {
+      cur = (cur ? cur + ' ' : '') + s;
+    }
+  }
+  if (cur.trim()) chunks.push(cur.trim());
+  return chunks;
+}
+
+function stopCoachAudio() {
+  _coachSpeakToken += 1;
+  _coachAudioPaused = false;
+  if (_coachAudioEl) {
+    try { _coachAudioEl.pause(); _coachAudioEl.currentTime = 0; } catch {}
+  }
+  if (_coachAudioResolve) {
+    const fn = _coachAudioResolve;
+    _coachAudioResolve = null;
+    fn();
+  }
+  if (window.speechSynthesis) window.speechSynthesis.cancel();
+  setPlayControlsVisible(false);
+  setCoachVoiceStatus('Ready');
+}
+
+function unlockCoachAudio() {
+  if (!_coachAudioEl) _coachAudioEl = new Audio();
+  try {
+    // Tiny silent WAV unlock during user gesture so Chrome never blocks delayed playback
+    _coachAudioEl.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=';
+    _coachAudioEl.play().catch(() => {});
+  } catch {}
+}
+
+async function fetchAoedeBlob(chunkText) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const r = await fetch('/api/admin/gcm-ai/tts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: chunkText, voice: 'Aoede' }),
+    });
+    if (r.ok) return await r.blob();
+    await new Promise((res) => setTimeout(res, 500));
+  }
+  throw new Error('TTS unavailable');
+}
+
+async function speakCoachReply(text) {
+  const clean = String(text || '').replace(/[*_#`]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!_coachTtsEnabled || !clean) return;
+  stopCoachAudio();
+  const myToken = _coachSpeakToken;
+  const chunks = splitTextIntoVoiceChunks(clean, 1100);
+  if (!chunks.length) return;
+
+  try {
+    let nextPromise = fetchAoedeBlob(chunks[0]);
+    for (let i = 0; i < chunks.length; i++) {
+      if (myToken !== _coachSpeakToken || !_coachTtsEnabled) return;
+      setCoachVoiceStatus(`Lalitha Speaking (${i + 1}/${chunks.length})...`, '#ecfdf5', '#047857');
+      const blob = await nextPromise;
+      if (myToken !== _coachSpeakToken || !_coachTtsEnabled) return;
+      if (i + 1 < chunks.length) nextPromise = fetchAoedeBlob(chunks[i + 1]);
+      const url = URL.createObjectURL(blob);
+      setPlayControlsVisible(true, false);
+      await new Promise((resolve) => {
+        _coachAudioResolve = resolve;
+        if (!_coachAudioEl) _coachAudioEl = new Audio();
+        _coachAudioEl.src = url;
+        _coachAudioEl.onended = () => { _coachAudioResolve = null; URL.revokeObjectURL(url); resolve(); };
+        _coachAudioEl.onerror = () => { _coachAudioResolve = null; URL.revokeObjectURL(url); resolve(); };
+        _coachAudioEl.play().catch(() => resolve());
+      });
+    }
+    if (myToken === _coachSpeakToken) {
+      setPlayControlsVisible(false);
+      setCoachVoiceStatus('Ready');
+    }
+    return;
+  } catch {}
+
+  if (myToken !== _coachSpeakToken) return;
+  setPlayControlsVisible(false);
+  setCoachVoiceStatus('Tap Play to Retry Aoede', '#fffbeb', '#b45309');
+}
+
+function appendCoachMsg(role, html) {
+  const box = document.getElementById('coach-chat-messages');
+  if (!box) return;
+  const div = document.createElement('div');
+  const isOwner = role === 'user';
+  div.style.cssText = isOwner
+    ? 'background:#4f46e5; color:#ffffff; padding:10px 14px; border-radius:10px; align-self:flex-end; max-width:85%;'
+    : 'background:#eef2ff; color:#1e293b; padding:10px 14px; border-radius:10px; align-self:flex-start; max-width:85%;';
+  div.innerHTML = html;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+async function sendCoachChat() {
+  if (_coachDictating) toggleCoachDictation();
+  const inp = document.getElementById('coach-chat-input');
+  const msg = (inp?.value || '').trim();
+  if (!msg || _coachBusy) return;
+  _coachBusy = true;
+  setCoachLiveTranscript('');
+  setCoachVoiceStatus('AI Studying...', '#fffbeb', '#b45309');
+  appendCoachMsg('user', `<strong>Owner:</strong> ${escapeHtml(msg).replace(/\n/g, '<br>')}`);
+  try {
+    const r = await fetch('/api/admin/gcm-ai/coach-chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: msg, history: _coachHistory }),
+    });
+    const d = await r.json();
+    if (!d.success) {
+      appendCoachMsg('model', `<strong>Error:</strong> ${escapeHtml(d.error || 'Failed')}`);
+      setCoachVoiceStatus('Ready');
+      _coachBusy = false;
+      return;
+    }
+    if (inp) inp.value = '';
+    _coachHistory.push({ role: 'user', text: msg }, { role: 'model', text: d.reply });
+    let extra = '';
+    if (d.suggested_lesson) {
+      const uid = 'draft_' + Date.now();
+      extra = `<div style="margin-top:10px; padding:10px 12px; background:#ffffff; border:1px solid #c7d2fe; border-radius:10px;">
+        <div style="font-size:12px; color:${d.is_final ? '#047857' : '#b45309'}; font-weight:700; margin-bottom:6px;">
+          ${d.is_final ? '✅ Final Draft Ready to Save' : '📝 Draft in Progress (Answer doubts above first, or save early)'}
+        </div>
+        <input id="${uid}_t" class="form-control" style="margin-bottom:6px; font-weight:600;" value="${escapeHtml(d.suggested_lesson.title)}">
+        <textarea id="${uid}_r" class="form-control" rows="3" style="margin-bottom:8px;">${escapeHtml(d.suggested_lesson.rule_text)}</textarea>
+        <button class="btn btn-sm ${d.is_final ? 'btn-green' : 'btn-secondary'}" style="${d.is_final ? '' : 'background:#fef3c7; color:#92400e; border-color:#f59e0b;'}" onclick="approveCoachDraft('${uid}', this)">
+          <i class="fas fa-check"></i> ${d.is_final ? 'Approve &amp; Save Final Rule to Live AI' : 'Save Draft Early'}
+        </button>
+      </div>`;
+    }
+    const listenId = 'listen_' + Date.now();
+    _lastCoachReplyText = d.reply;
+    window['__replyText_' + listenId] = d.reply;
+    const plb = document.getElementById('coach-play-latest-btn'); if (plb) plb.style.display = 'inline-flex';
+    const listenBtn = `<button type="button" class="btn btn-sm btn-reopen-topic" style="margin-left:8px; padding:2px 8px; font-size:11px;" onclick="unlockCoachAudio(); speakCoachReply(window['__replyText_${listenId}'])"><i class="fas fa-volume-up"></i> Listen</button>`;
+    appendCoachMsg('model', `<strong>Lalitha (GCM Coach):</strong> ${listenBtn}<br>${escapeHtml(d.reply).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>')}${extra}`);
+    _coachBusy = false;
+    setCoachVoiceStatus('Ready');
+    speakCoachReply(d.reply);
+  } catch (e) {
+    _coachBusy = false;
+    setCoachVoiceStatus('Ready');
+    appendCoachMsg('model', `<strong>Error:</strong> ${escapeHtml(e.message)}`);
+  }
+}
+
+async function approveCoachDraft(uid, btn) {
+  const title = document.getElementById(uid + '_t')?.value?.trim() || 'Owner Rule';
+  const ruleText = document.getElementById(uid + '_r')?.value?.trim() || '';
+  if (!ruleText) return;
+  if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+  const r = await fetch('/api/admin/gcm-ai/lessons', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title, author: 'Owner', language: 'te', corrected_transcript: ruleText }),
+  });
+  const d = await r.json();
+  if (d.success && d.lesson?.id) {
+    await fetch(`/api/admin/gcm-ai/lessons/${encodeURIComponent(d.lesson.id)}/review`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'approved', reviewed_by: 'Owner' }),
+    });
+    if (btn) { btn.textContent = 'Saved & Archived!'; }
+    await fetch('/api/admin/gcm-ai/coach-logs/archive', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ topic_title: title }),
+    });
+    _coachHistory = [];
+    const box = document.getElementById('coach-chat-messages');
+    if (box) {
+      box.innerHTML = '<div style="background:#ecfdf5; color:#047857; padding:10px 14px; border-radius:10px;"><strong>✅ Saved &amp; Moved to Archive!</strong> Ready for your next training topic.</div>';
+    }
+    loadCoachChatHistory();
+    loadGcmAiStudio();
+  } else if (btn) {
+    btn.disabled = false;
+    btn.textContent = 'Retry Save';
+  }
+}
+
+let _coachMediaRec = null;
+let _coachAudioChunks = [];
+let _coachRecTimer = null;
+let _coachRecSeconds = 0;
+let _lastFailedAudio = null;
+const MAX_DICTATION_SEC = 180;
+const VAULT_KEY = 'gcm_pending_audio_vault_v1';
+
+function saveAudioVault(base64, mimeType) {
+  _lastFailedAudio = { base64, mimeType };
+  try { localStorage.setItem(VAULT_KEY, JSON.stringify(_lastFailedAudio)); } catch {}
+}
+
+function clearAudioVault(requireConfirm = false) {
+  if (requireConfirm) {
+    if (!confirm('Are you sure you want to delete your saved voice recording?')) return false;
+    if (!confirm('Second confirmation: Permanently delete this saved audio?')) return false;
+  }
+  _lastFailedAudio = null;
+  try { localStorage.removeItem(VAULT_KEY); } catch {}
+  setCoachLiveTranscript('');
+  setCoachVoiceStatus('Ready');
+  return true;
+}
+
+function formatTimerSec(sec) {
+  const m = String(Math.floor(sec / 60)).padStart(2, '0');
+  const s = String(sec % 60).padStart(2, '0');
+  return `${m}:${s}`;
+}
+
+async function transcribeCoachBlob(base64, mimeType) {
+  saveAudioVault(base64, mimeType); // ALWAYS persist before sending!
+  setCoachLiveTranscript('Transcribing your saved voice note...');
+  setCoachVoiceStatus('Transcribing...', '#fffbeb', '#b45309');
+  try {
+    const lang = document.getElementById('coach-voice-lang')?.value || 'te-IN';
+    const r = await fetch('/api/admin/gcm-ai/transcribe-audio', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ audioBase64: base64, mimeType, languageHint: lang }),
+    });
+    const d = await r.json();
+    const inp = document.getElementById('coach-chat-input');
+    if (d.success && d.transcript && inp) {
+      inp.value = (inp.value ? inp.value.trimEnd() + ' ' : '') + d.transcript.trim();
+      clearAudioVault(false); // Only clear vault AFTER text is safely inside box!
+    } else {
+      showTranscribeRetryBanner(d.error || 'Temporary server spike. Your audio is safely vaulted.');
+    }
+  } catch (e) {
+    showTranscribeRetryBanner('Network error: ' + e.message + '. Your audio is safely vaulted.');
+  }
+}
+
+function showTranscribeRetryBanner(errMsg) {
+  const el = document.getElementById('coach-live-transcript');
+  if (!el) return;
+  el.style.display = 'block';
+  el.innerHTML = `<span style="color:#b91c1c; font-weight:700;">${escapeHtml(errMsg)}</span>
+    <button type="button" class="btn btn-sm btn-primary" style="margin-left:10px;" onclick="retryLastCoachAudio()">
+      <i class="fas fa-redo"></i> Retry Transcribe
+    </button>
+    <button type="button" class="btn btn-sm btn-danger" style="margin-left:6px;" onclick="clearAudioVault(true)">
+      <i class="fas fa-trash"></i> Delete Audio
+    </button>`;
+  setCoachVoiceStatus('Audio Vaulted (Safe)', '#fef2f2', '#b91c1c');
+}
+
+async function retryLastCoachAudio() {
+  if (!_lastFailedAudio) {
+    try { _lastFailedAudio = JSON.parse(localStorage.getItem(VAULT_KEY) || 'null'); } catch {}
+  }
+  if (!_lastFailedAudio) return;
+  await transcribeCoachBlob(_lastFailedAudio.base64, _lastFailedAudio.mimeType);
+}
+
+function toggleCoachRecPause() {
+  if (!_coachMediaRec) return;
+  const pBtn = document.getElementById('coach-rec-pause-btn');
+  if (_coachMediaRec.state === 'recording') {
+    _coachMediaRec.pause();
+    _coachRecPaused = true;
+    if (pBtn) pBtn.innerHTML = '<i class="fas fa-play"></i> Resume Rec';
+    setCoachVoiceStatus(`Paused (${formatTimerSec(_coachRecSeconds)})`, '#fffbeb', '#b45309');
+  } else if (_coachMediaRec.state === 'paused') {
+    _coachMediaRec.resume();
+    _coachRecPaused = false;
+    if (pBtn) pBtn.innerHTML = '<i class="fas fa-pause"></i> Pause Rec';
+    setCoachVoiceStatus(`Recording ${formatTimerSec(_coachRecSeconds)} / 03:00`, '#fef2f2', '#b91c1c');
+  }
+}
+
+async function startDictationSession() {
+  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+    _coachDictating = false;
+    setCoachLiveTranscript('Microphone recording not supported in this browser.');
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    _coachAudioChunks = [];
+    _coachRecPaused = false;
+    const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+      ? 'audio/webm;codecs=opus'
+      : (MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : 'audio/mp4');
+    _coachMediaRec = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 32000 });
+    _coachRecSeconds = 0;
+    const pBtn = document.getElementById('coach-rec-pause-btn');
+    if (pBtn) { pBtn.style.display = 'inline-flex'; pBtn.innerHTML = '<i class="fas fa-pause"></i> Pause Rec'; }
+    setCoachVoiceStatus('Recording 00:00 / 03:00', '#fef2f2', '#b91c1c');
+    setCoachLiveTranscript('Recording continuously (Pause/Resume anytime)...');
+    _coachRecTimer = setInterval(() => {
+      if (_coachRecPaused) return;
+      _coachRecSeconds += 1;
+      setCoachVoiceStatus(`Recording ${formatTimerSec(_coachRecSeconds)} / 03:00`, '#fef2f2', '#b91c1c');
+      if (_coachRecSeconds >= MAX_DICTATION_SEC && _coachDictating) {
+        toggleCoachDictation();
+      }
+    }, 1000);
+    _coachMediaRec.ondataavailable = (ev) => {
+      if (ev.data && ev.data.size > 0) _coachAudioChunks.push(ev.data);
+    };
+    _coachMediaRec.onstop = async () => {
+      clearInterval(_coachRecTimer);
+      if (pBtn) pBtn.style.display = 'none';
+      stream.getTracks().forEach((t) => t.stop());
+      const blob = new Blob(_coachAudioChunks, { type: mimeType.split(';')[0] });
+      if (!blob || blob.size < 256) { setCoachLiveTranscript(''); setCoachVoiceStatus('Ready'); return; }
+      const base64 = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(String(reader.result || '').split(',')[1] || '');
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+      await transcribeCoachBlob(base64, mimeType.split(';')[0]);
+    };
+    _coachMediaRec.start(1000);
+  } catch (err) {
+    _coachDictating = false;
+    const btn = document.getElementById('coach-dictate-btn');
+    if (btn) {
+      btn.style.background = '#059669';
+      btn.style.borderColor = '#059669';
+      btn.innerHTML = '<i class="fas fa-microphone"></i> Start Dictating Training';
+    }
+    setCoachLiveTranscript('Microphone permission denied: ' + err.message);
+  }
+}
+
+function toggleCoachDictation() {
+  const btn = document.getElementById('coach-dictate-btn');
+  _coachDictating = !_coachDictating;
+  if (_coachDictating) {
+    stopCoachAudio();
+    if (btn) {
+      btn.style.background = '#dc2626';
+      btn.style.borderColor = '#dc2626';
+      btn.innerHTML = '<i class="fas fa-stop"></i> Done Speaking (Append)';
+    }
+    setCoachLiveTranscript('Requesting microphone permission...');
+    startDictationSession();
+  } else {
+    if (btn) {
+      btn.style.background = '#059669';
+      btn.style.borderColor = '#059669';
+      btn.innerHTML = '<i class="fas fa-microphone"></i> Start Dictating Training';
+    }
+    if (_coachMediaRec && _coachMediaRec.state !== 'inactive') {
+      _coachMediaRec.stop();
+    }
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  setTimeout(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(VAULT_KEY) || 'null');
+      if (saved && saved.base64) {
+        _lastFailedAudio = saved;
+        showTranscribeRetryBanner('Recovered unsent voice recording from last session!');
+      }
+    } catch {}
+  }, 900);
+});
+
+// ── Call Timeline + Latency Gap & Error Inspector ────────────────────────────
+async function inspectCallAuditTimeline(sessionId) {
+  const card = document.getElementById('gcm-ai-audit-timeline-card');
+  const box = document.getElementById('gcm-ai-audit-timeline');
+  if (!card || !box) return;
+  card.style.display = 'block';
+  box.innerHTML = 'Loading call timeline...';
+  card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  try {
+    const r = await fetch(`/api/admin/gcm-ai/call-audits/${encodeURIComponent(sessionId)}`);
+    const d = await r.json();
+    if (!d.success) {
+      box.innerHTML = `<div style="color:#ef4444;">${escapeHtml(d.error || 'Failed to load')}</div>`;
+      return;
+    }
+    const turns = d.turns || [];
+    const hasAudio = String(d.session?.source_audio_sha256 || '').endsWith('.wav');
+    const audioHtml = hasAudio
+      ? `<div style="margin-bottom:12px;"><audio controls style="width:100%;" src="/api/admin/gcm-ai/call-audits/${encodeURIComponent(sessionId)}/audio"></audio></div>`
+      : '';
+    const fmt = (ms) => {
+      const s = Math.max(0, Math.round((ms || 0) / 1000));
+      return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    };
+    const rowsHtml = turns.map((t, i) => {
+      const prev = i > 0 ? turns[i - 1] : null;
+      const gapS = prev ? (t.start_ms - prev.start_ms) / 1000 : 0;
+      const isMissed = prev && prev.channel === 'customer' && t.channel === 'customer';
+      let badge = '';
+      if (isMissed) badge += `<span class="badge badge-danger" style="margin-left:6px;">❌ Missed Reply</span>`;
+      if (t.channel === 'agent' && gapS > 8) badge += `<span class="badge badge-danger" style="margin-left:6px;">🚨 Gap Error +${gapS.toFixed(1)}s</span>`;
+      else if (t.channel === 'agent' && gapS > 3.5) badge += `<span class="badge badge-amber" style="margin-left:6px;">⚠️ Slow +${gapS.toFixed(1)}s</span>`;
+      const bg = t.channel === 'customer' ? '#f8fafc' : '#eef2ff';
+      const border = isMissed || (t.channel === 'agent' && gapS > 8) ? '#ef4444' : '#cbd5e1';
+      return `<div style="padding:8px 12px; margin-bottom:6px; border-radius:8px; background:${bg}; border-left:4px solid ${border};">
+        <div style="font-size:12px; color:#475569;"><strong>${t.channel === 'customer' ? 'Customer' : 'AI Agent'}</strong> &bull; ${fmt(t.start_ms)} ${badge}</div>
+        <div style="margin-top:2px; color:#0f172a;">${escapeHtml(t.transcript)}</div>
+      </div>`;
+    }).join('');
+    box.innerHTML = `${audioHtml}<div>${rowsHtml || 'No turns recorded.'}</div>`;
+  } catch (e) {
+    box.innerHTML = `<div style="color:#ef4444;">${escapeHtml(e.message)}</div>`;
+  }
+}
+
+// ── Multi-Device Real-Time Owner Approval Notifications (Laptop + Phones) ─────
+(function initLiveApprovalStream() {
+  if (typeof window === 'undefined') return;
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/admin/sw.js').catch(() => {});
+  }
+  if ('Notification' in window && Notification.permission === 'default') {
+    document.addEventListener('click', () => { Notification.requestPermission().catch(() => {}); }, { once: true });
+  }
+
+  let modal = document.getElementById('live-owner-approval-toast');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'live-owner-approval-toast';
+    modal.style.cssText = 'display:none; position:fixed; bottom:20px; right:20px; z-index:99999; width:380px; max-width:92vw; background:#ffffff; border:2px solid #4f46e5; border-radius:16px; padding:16px; box-shadow:0 20px 50px rgba(15,23,42,0.28);';
+    document.body.appendChild(modal);
+  }
+
+  window.decideLiveApproval = async function(id, decision) {
+    const rateInp = document.getElementById(`apr-rate-${id}`);
+    const approved_rate = rateInp && rateInp.value ? Number(rateInp.value) : null;
+    const device_id = /Mobi|Android/i.test(navigator.userAgent) ? 'owner-mobile' : 'owner-laptop';
+    const r = await fetch(`/api/admin/gcm-ai/approvals/${encodeURIComponent(id)}/decide`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ decision, approved_rate, device_id }),
+    });
+    const d = await r.json();
+    if (d.success) {
+      modal.style.display = 'none';
+      if (typeof loadApprovalsQueue === 'function') loadApprovalsQueue();
+    }
+  };
+
+  function showApprovalPopup(item) {
+    modal.style.display = 'block';
+    modal.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <span style="font-weight:800; color:#4338ca; font-size:15px;"><i class="fas fa-bell"></i> Live Approval Needed</span>
+        <button onclick="this.closest('#live-owner-approval-toast').style.display='none'" style="border:none; background:none; font-size:16px; cursor:pointer;">&times;</button>
+      </div>
+      <div style="font-size:13px; color:#0f172a; margin-bottom:8px;"><strong>${escapeHtml(item.customer_name || 'Voice Caller')}</strong> (${escapeHtml(item.phone || '')})</div>
+      <div style="font-size:12.5px; color:#334155; background:#f8faff; padding:8px; border-radius:8px; margin-bottom:10px;">${escapeHtml(item.reason || '')}</div>
+      <div style="display:flex; gap:8px; align-items:center; margin-bottom:10px;">
+        <input id="apr-rate-${escapeHtml(item.id)}" type="number" class="form-control" placeholder="Approved ₹/SFT (optional)" style="flex:1;">
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-green" style="flex:1;" onclick="decideLiveApproval('${escapeHtml(item.id)}','APPROVED')"><i class="fas fa-check"></i> Approve</button>
+        <button class="btn btn-danger" style="flex:1;" onclick="decideLiveApproval('${escapeHtml(item.id)}','REJECTED')"><i class="fas fa-times"></i> Reject</button>
+      </div>`;
+    if ('Notification' in window && Notification.permission === 'granted') {
+      new Notification('ChatGCM Owner Approval Needed', { body: item.reason || 'Customer requested special discount on live call' });
+    }
+  }
+
+  try {
+    const es = new EventSource('/api/admin/gcm-ai/approvals/stream');
+    es.addEventListener('new_approval', (ev) => {
+      try { showApprovalPopup(JSON.parse(ev.data || '{}')); } catch {}
+    });
+    es.addEventListener('approval_decided', () => {
+      modal.style.display = 'none';
+    });
+  } catch {}
+})();
+
+
+// ── Payment Credit Listener & UTR Verification ─────────────────────────────
+async function loadPaymentVerifications() {
+  const cBox = document.getElementById('pay-credits-list');
+  const vBox = document.getElementById('pay-verifications-list');
+  if (!cBox || !vBox) return;
+  try {
+    const r = await fetch('/api/admin/gcm-ai/payment-verifications');
+    const d = await r.json();
+    if (!d.success) return;
+    const credits = d.credits || [];
+    const vers = d.verifications || [];
+    cBox.innerHTML = credits.length ? credits.map(c => `
+      <div style="padding:10px; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:8px; background:#fff;">
+        <div style="display:flex; justify-content:space-between; font-weight:700;">
+          <span>${escapeHtml(c.source_app)} • ₹${Number(c.amount_inr || 0).toLocaleString('en-IN')}</span>
+          <span style="color:#047857; font-size:12px;">${c.utr ? 'UTR: ' + escapeHtml(c.utr) : 'No UTR'}</span>
+        </div>
+        <div style="font-size:12px; color:#64748b; margin-top:4px;">${escapeHtml(c.raw_text)}</div>
+      </div>
+    `).join('') : '<div style="color:#64748b;">No phone bank/UPI notifications synced yet. Enable Notification Access in ChatGCM Android App.</div>';
+
+    vBox.innerHTML = vers.length ? vers.map(v => {
+      const ok = v.match_status === 'VERIFIED_CREDITED';
+      return `
+        <div style="padding:10px; border:1px solid ${ok ? '#a7f3d0' : '#fde68a'}; background:${ok ? '#ecfdf5' : '#fffbeb'}; border-radius:8px; margin-bottom:8px;">
+          <div style="display:flex; justify-content:space-between; font-weight:700;">
+            <span>${escapeHtml(v.customer_phone || 'Check')} • ₹${Number(v.extracted_amount || 0).toLocaleString('en-IN')}</span>
+            <span style="font-size:11px; color:${ok ? '#047857' : '#b45309'};">${escapeHtml(v.match_status)}</span>
+          </div>
+          <div style="font-size:12px; color:#475569; margin-top:3px;">App: ${escapeHtml(v.payment_app || '-')} • UTR: ${escapeHtml(v.extracted_utr || 'None')}</div>
+        </div>
+      `;
+    }).join('') : '<div style="color:#64748b;">No screenshot checks yet.</div>';
+  } catch (e) {
+    cBox.textContent = 'Error loading payments: ' + e.message;
+  }
+}
+
+async function verifyPaymentScreenshotWeb() {
+  const phone = document.getElementById('pay-verify-phone')?.value?.trim() || '';
+  const utr = document.getElementById('pay-verify-utr')?.value?.trim() || '';
+  const amount = Number(document.getElementById('pay-verify-amt')?.value || 0);
+  const file = document.getElementById('pay-verify-file')?.files?.[0];
+  const out = document.getElementById('pay-verify-result');
+  let imageBase64 = '';
+  let mimeType = 'image/jpeg';
+  if (file) {
+    mimeType = file.type || 'image/jpeg';
+    imageBase64 = await new Promise((resolve, reject) => {
+      const rd = new FileReader();
+      rd.onloadend = () => resolve(String(rd.result || '').split(',')[1] || '');
+      rd.onerror = reject;
+      rd.readAsDataURL(file);
+    });
+  }
+  const r = await fetch('/api/admin/gcm-ai/verify-payment-screenshot', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ customer_phone: phone, utr, amount, imageBase64, mimeType }),
+  });
+  const d = await r.json();
+  if (out) {
+    out.style.display = 'block';
+    const ok = d.match_status === 'VERIFIED_CREDITED';
+    out.style.background = ok ? '#ecfdf5' : '#fffbeb';
+    out.style.border = ok ? '1px solid #10b981' : '1px solid #f59e0b';
+    out.innerHTML = `<strong>${escapeHtml(d.match_status || 'CHECKED')}</strong> — Amount: ₹${d.extracted_amount || 0}, UTR: ${escapeHtml(d.extracted_utr || 'None')}, App: ${escapeHtml(d.payment_app || '-')}`;
+  }
+  loadPaymentVerifications();
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  setTimeout(loadPaymentVerifications, 1200);
+});
+
+async function startFreshCoachTopic() {
+  await fetch('/api/admin/gcm-ai/coach-logs/archive', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ topic_title: 'Paused Topic ' + new Date().toLocaleTimeString() }),
+  });
+  _coachHistory = [];
+  const box = document.getElementById('coach-chat-messages');
+  if (box) {
+    box.innerHTML = '<div style="background:#eef2ff; color:#1e293b; padding:10px 14px; border-radius:10px;"><strong>Lalitha (GCM Coach):</strong> నమస్కారం సార్! కొత్త టాపిక్ కోసం రెడీగా ఉన్నాను — చెప్పండి.</div>';
+  }
+  loadCoachChatHistory();
+}
+
+async function reopenArchivedTopic(topicId, btn) {
+  if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Opening...'; }
+  try {
+    const r = await fetch('/api/admin/gcm-ai/coach-logs/reopen', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ topic_id: topicId }),
+    });
+    const d = await r.json();
+    if (d.success) {
+      await loadCoachChatHistory();
+      document.getElementById('coach-chat-messages')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } else if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-undo"></i> Reopen';
+    }
+  } catch {
+    if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-undo"></i> Reopen'; }
+  }
+}
+
+async function loadCoachChatHistory() {
+  try {
+    const r = await fetch('/api/admin/gcm-ai/coach-logs');
+    const d = await r.json();
+    if (!d.success) return;
+    const archBox = document.getElementById('coach-saved-topics-archive');
+    if (archBox) {
+      const arch = d.archived || [];
+      const sbBadge = document.getElementById('saved-trainings-badge');
+      if (sbBadge) sbBadge.textContent = String(arch.length);
+      archBox.innerHTML = arch.length ? arch.map((a, idx) => `
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 10px; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:6px; background:#fff;">
+          <div>
+            <strong>#${idx + 1}. ${escapeHtml(a.topic_title || 'Saved Topic')}</strong>
+            <div style="font-size:11px; color:#64748b;">${a.turns} messages • ${escapeHtml(a.archived_at || '')}</div>
+          </div>
+          <button type="button" class="btn btn-sm btn-reopen-topic" onclick="reopenArchivedTopic('${escapeHtml(a.topic_id)}', this)"><i class="fas fa-undo"></i> Reopen</button>
+        </div>
+      `).join('') : 'No archived training topics yet. Once you Approve &amp; Save a topic, it moves here cleanly.';
+    }
+    if (!Array.isArray(d.logs) || d.logs.length === 0) return;
+    const box = document.getElementById('coach-chat-messages');
+    if (!box) return;
+    _coachHistory = [];
+    box.innerHTML = '';
+    for (const row of d.logs) {
+      _coachHistory.push({ role: row.role === 'user' ? 'user' : 'model', text: row.message });
+      if (row.role === 'user') {
+        appendCoachMsg('user', `<strong>Owner:</strong> ${escapeHtml(row.message).replace(/\n/g, '<br>')}`);
+      } else {
+        let extra = '';
+        if (row.suggested_rule) {
+          const uid = 'draft_hist_' + row.id;
+          const isFin = /(ఇదే ఫైనల్ డ్రాఫ్ట్|అన్నీ క్లియర్ అయ్యాయి|Approve & Save)/i.test(row.message || '');
+          extra = `<div style="margin-top:10px; padding:10px 12px; background:#ffffff; border:1px solid #c7d2fe; border-radius:10px;">
+            <div style="font-size:12px; color:${isFin ? '#047857' : '#b45309'}; font-weight:700; margin-bottom:6px;">
+              ${isFin ? '✅ Final Draft Ready to Save' : '📝 Draft in Progress (Answer doubts above first, or save early)'}
+            </div>
+            <input id="${uid}_t" class="form-control" style="margin-bottom:6px; font-weight:600;" value="${escapeHtml(row.suggested_title || 'Owner Rule')}">
+            <textarea id="${uid}_r" class="form-control" rows="3" style="margin-bottom:8px;">${escapeHtml(row.suggested_rule)}</textarea>
+            <button class="btn btn-sm ${isFin ? 'btn-green' : 'btn-secondary'}" style="${isFin ? '' : 'background:#fef3c7; color:#92400e; border-color:#f59e0b;'}" onclick="approveCoachDraft('${uid}', this)">
+              <i class="fas fa-check"></i> ${isFin ? 'Approve &amp; Save Final Rule to Live AI' : 'Save Draft Early'}
+            </button>
+          </div>`;
+        }
+        const lid = 'hist_' + row.id;
+        _lastCoachReplyText = row.message;
+        window['__replyText_' + lid] = row.message;
+        const plb = document.getElementById('coach-play-latest-btn'); if (plb) plb.style.display = 'inline-flex';
+        const lbtn = `<button type="button" class="btn btn-sm btn-reopen-topic" style="margin-left:8px; padding:2px 8px; font-size:11px;" onclick="unlockCoachAudio(); speakCoachReply(window['__replyText_${lid}'])"><i class="fas fa-volume-up"></i> Listen</button>`;
+        appendCoachMsg('model', `<strong>Lalitha (GCM Coach):</strong> ${lbtn}<br>${escapeHtml(row.message).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>')}${extra}`);
+      }
+    }
+  } catch {}
+}
+document.addEventListener('DOMContentLoaded', () => { setTimeout(loadCoachChatHistory, 800); });
+
+
+async function loadRegional45Agents() {
+  const box = document.getElementById('regional-45-agents-grid');
+  if (!box) return;
+  try {
+    const r = await fetch('/api/admin/gcm-ai/regional-agents');
+    const d = await r.json();
+    if (!d.success) return;
+    const langLabels = { te: 'Telugu (4)', en: 'Indian English (4)', hi: 'Hindi (4)', ta: 'Tamil (4)', kn: 'Kannada (4)', ml: 'Malayalam (4)' };
+    const groups = {};
+    for (const a of (d.agents || [])) {
+      if (!groups[a.language]) groups[a.language] = [];
+      groups[a.language].push(a);
+    }
+    box.innerHTML = Object.entries(groups).map(([lang, list]) => `
+      <div style="background:#f8faff; border:1px solid #e2e8f0; border-radius:12px; padding:12px;">
+        <div style="font-weight:800; font-size:14px; color:#1e293b; margin-bottom:8px;">${escapeHtml(langLabels[lang] || lang)}</div>
+        ${list.map(a => `
+          <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 8px; background:#fff; border:1px solid #eef2ff; border-radius:8px; margin-bottom:6px; font-size:12px;">
+            <div>
+              <strong>${escapeHtml(a.name)}</strong> ${a.is_lead ? '<span style="color:#4f46e5; font-weight:700;">★ Lead</span>' : ''}
+              <div style="font-size:11px; color:#64748b;">${escapeHtml(a.gender)} • ${escapeHtml(a.role_mode)}</div>
+            </div>
+            <span style="font-size:11px; font-weight:700; color:#047857; background:#ecfdf5; padding:2px 8px; border-radius:999px;">${a.calls_handled || 0} calls</span>
+          </div>
+        `).join('')}
+      </div>
+    `).join('');
+  } catch {}
+}
+document.addEventListener('DOMContentLoaded', () => { setTimeout(loadRegional45Agents, 1000); });
+
+
+async function loadIndiaMartConfig() {
+  try {
+    const r = await fetch('/api/admin/gcm-ai/indiamart/config');
+    const d = await r.json();
+    if (!d.success) return;
+    const c = d.config || {};
+    const st = document.getElementById('im-status-desc');
+    if (st) st.textContent = 'Status: ' + (c.last_status || 'Standby') + (c.last_sync_at ? ' • Last Sync: ' + c.last_sync_at : '');
+    const sEl = document.getElementById('im-auto-sync'); if (sEl) sEl.checked = !!c.auto_sync_enabled;
+    const wEl = document.getElementById('im-auto-wa'); if (wEl) wEl.checked = !!c.auto_whatsapp;
+    const cEl = document.getElementById('im-auto-call'); if (cEl) cEl.checked = !!c.auto_call;
+    const box = document.getElementById('im-leads-box');
+    if (box) {
+      const rows = d.leads || [];
+      box.innerHTML = rows.length ? rows.map(l => `
+        <div style="padding:10px; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:8px; background:#fff;">
+          <strong>${escapeHtml(l.sender_name || 'Buyer')}</strong> (${escapeHtml(l.sender_mobile)}) • ${escapeHtml(l.sender_city)}
+          <div style="font-size:12px; color:#4f46e5;">${escapeHtml(l.product_name || l.subject)}</div>
+          <div style="font-size:11px; color:#64748b;">WA: ${escapeHtml(l.whatsapp_status)} • Call: ${escapeHtml(l.call_status)}</div>
+        </div>
+      `).join('') : 'Standby — no IndiaMART leads pulled yet.';
+    }
+  } catch {}
+}
+
+async function saveIndiaMartConfig() {
+  const crm_key = document.getElementById('im-crm-key')?.value?.trim() || '';
+  const auto_sync_enabled = !!document.getElementById('im-auto-sync')?.checked;
+  const auto_whatsapp = !!document.getElementById('im-auto-wa')?.checked;
+  const auto_call = !!document.getElementById('im-auto-call')?.checked;
+  const r = await fetch('/api/admin/gcm-ai/indiamart/config', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ crm_key, auto_sync_enabled, auto_whatsapp, auto_call }),
+  });
+  const d = await r.json();
+  alert(d.success ? ('Saved: ' + d.status) : (d.error || 'Error'));
+  loadIndiaMartConfig();
+}
+
+async function syncIndiaMartNow() {
+  const r = await fetch('/api/admin/gcm-ai/indiamart/sync-now', { method: 'POST' });
+  const d = await r.json();
+  alert(d.success ? `Pulled ${d.fetched} leads (${d.added} new)` : (d.error || 'Sync skipped'));
+  loadIndiaMartConfig();
+}
+document.addEventListener('DOMContentLoaded', () => { setTimeout(loadIndiaMartConfig, 1100); });
+
+
+async function loadExpandableCallNotes() {
+  const box = document.getElementById('agent-expandable-notes');
+  if (!box) return;
+  try {
+    const r = await fetch('/api/admin/gcm-ai/call-notes');
+    const d = await r.json();
+    const notes = d.notes || [];
+    if (!notes.length) {
+      box.innerHTML = '<div style="color:#64748b; font-size:13px;">No call specification notes logged yet. Notes from calls will appear here (click to expand).</div>';
+      return;
+    }
+    box.innerHTML = notes.map(n => `
+      <details style="background:#f8faff; border:1px solid #e2e8f0; border-radius:10px; padding:10px 14px; margin-bottom:8px;">
+        <summary style="cursor:pointer; font-weight:700; font-size:13px; color:#0f172a;">
+          ${escapeHtml(n.customer_name || n.customer_phone || 'Customer')} • Agent: ${escapeHtml(n.agent_name)} (${escapeHtml(n.language)}) — ${escapeHtml(n.specs_requested || 'Tap to expand')}
+        </summary>
+        <div style="margin-top:8px; padding-top:8px; border-top:1px solid #e2e8f0; font-size:13px; color:#334155; line-height:1.5;">
+          <div><strong>Note-Taker:</strong> ${escapeHtml(n.note_taker_name || '-')}</div>
+          <div><strong>Customer Measurements:</strong> ${escapeHtml(n.measurements_given || '-')}</div>
+          <div><strong>Adjusted / Final Measurements:</strong> ${escapeHtml(n.measurements_adjusted || 'No change')}</div>
+          <div><strong>Important Points:</strong> ${escapeHtml(n.important_points)}</div>
+        </div>
+      </details>
+    `).join('');
+  } catch {}
+}
+document.addEventListener('DOMContentLoaded', () => { setTimeout(loadExpandableCallNotes, 1200); });
