@@ -450,3 +450,31 @@ export function handleProfileUpdatePassword(req: Request, res: Response) {
     return res.status(500).json({ success: false, error: err?.message || 'Update failed' });
   }
 }
+
+
+export function handleProfileUpdateCredentials(req: Request, res: Response) {
+  try {
+    ensureOtpSessionTables();
+    const user = (req as any).user;
+    const uname = String(user?.username || 'gopichand');
+    const { new_username, new_password } = req.body || {};
+    const newPass = String(new_password || '').trim();
+    const newUname = String(new_username || '').trim().toLowerCase();
+    if (!newPass && !newUname) {
+      return res.status(400).json({ success: false, error: 'Enter a new username or new password.' });
+    }
+    if (newPass && newPass.length < 6) {
+      return res.status(400).json({ success: false, error: 'Password must be at least 6 characters.' });
+    }
+    if (newPass) {
+      db.prepare(`UPDATE admin_credentials SET password_hash = ?, updated_at = CURRENT_TIMESTAMP WHERE username = ?`).run(hashPassword(newPass), uname);
+    }
+    if (newUname && newUname !== uname) {
+      db.prepare(`UPDATE admin_credentials SET username = ?, updated_at = CURRENT_TIMESTAMP WHERE username = ?`).run(newUname, uname);
+      db.prepare(`UPDATE admin_sessions SET username = ? WHERE username = ?`).run(newUname, uname);
+    }
+    return res.json({ success: true, username: newUname || uname, message: 'Profile & credentials updated successfully!' });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err?.message || 'Update failed' });
+  }
+}

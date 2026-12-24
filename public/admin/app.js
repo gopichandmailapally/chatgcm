@@ -1,3 +1,37 @@
+
+// ── Ultra-Decorative Toast Notification System (Replaces Plain Browser Alerts) ──
+function showGcmToast(msg, type = 'info') {
+  const text = String(msg || '').trim();
+  if (!text) return;
+  let container = document.getElementById('gcm-toast-container');
+  if (!container) {
+    container = document.createElement('div');
+    container.id = 'gcm-toast-container';
+    document.body.appendChild(container);
+  }
+  const lower = text.toLowerCase();
+  const resolvedType = type !== 'info' ? type : (
+    /(fail|error|invalid|unable|expired|please |required|not found|denied)/.test(lower) ? 'error' :
+    /(success|saved|updated|sent|approved|ready|verified|created)/.test(lower) ? 'success' : 'info'
+  );
+  const iconCls = resolvedType === 'success' ? 'fa-circle-check' : (resolvedType === 'error' ? 'fa-triangle-exclamation' : 'fa-sparkles');
+  const title = resolvedType === 'success' ? 'Success' : (resolvedType === 'error' ? 'Attention' : 'ChatGCM Notice');
+  const el = document.createElement('div');
+  el.className = `gcm-toast ${resolvedType}`;
+  el.innerHTML = `
+    <div class="gcm-toast-icon"><i class="fas ${iconCls}"></i></div>
+    <div style="flex:1;min-width:0;">
+      <div style="font-size:12px;font-weight:800;letter-spacing:0.4px;text-transform:uppercase;color:#94a3b8;margin-bottom:2px;">${title}</div>
+      <div style="font-size:13.5px;font-weight:600;line-height:1.4;color:#f8fafc;word-break:break-word;">${escapeHtml(text)}</div>
+    </div>
+    <button onclick="this.parentElement.remove()" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:14px;padding:2px;">&times;</button>
+    <div class="gcm-toast-bar"></div>
+  `;
+  container.appendChild(el);
+  setTimeout(() => { if (el.parentElement) el.remove(); }, 4300);
+}
+window.alert = (m) => showGcmToast(m);
+
 /**
  * ChatGCM — Executive AI Command Center
  * Modern Omnichannel Engine & Live WhatsApp Web Controller
@@ -5114,82 +5148,50 @@ function openProfileSecurityModal() {
   if (!modal) {
     modal = document.createElement('div');
     modal.id = 'gcm-profile-modal';
-    modal.style.cssText = 'position:fixed;inset:0;z-index:99998;background:rgba(15,23,42,0.65);display:flex;align-items:center;justify-content:center;padding:16px;';
+    modal.style.cssText = 'position:fixed;inset:0;z-index:99998;background:rgba(2,6,23,0.72);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;';
     document.body.appendChild(modal);
   }
   modal.style.display = 'flex';
   modal.innerHTML = `
-    <div style="background:#fff;border-radius:16px;max-width:480px;width:100%;padding:22px;box-shadow:0 20px 50px rgba(0,0,0,0.3);">
+    <div style="background:#fff;border-radius:20px;max-width:460px;width:100%;padding:24px;box-shadow:0 24px 60px rgba(0,0,0,0.35);border:2px solid #e2e8f0;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-        <h3 style="margin:0;"><i class="fas fa-user-shield" style="color:#2563eb;"></i> Profile, Username &amp; Password</h3>
+        <h3 style="margin:0;color:#0f172a;"><i class="fas fa-user-shield" style="color:#2563eb;"></i> Profile &amp; Password</h3>
         <button class="btn btn-sm btn-outline" onclick="document.getElementById('gcm-profile-modal').style.display='none'">Close</button>
       </div>
-      <div style="font-size:13px;background:#f8fafc;border:1px solid #e2e8f0;padding:10px 12px;border-radius:10px;margin-bottom:14px;">
-        <strong>Current Username:</strong> <code id="prof-cur-uname">${escapeHtml(user.username || 'gopichand')}</code> &bull; <strong>Name:</strong> ${escapeHtml(user.displayName || 'Owner')}
+      <div style="font-size:13px;background:#f8fafc;border:1px solid #e2e8f0;padding:10px 14px;border-radius:12px;margin-bottom:14px;">
+        <strong>Current Username:</strong> <code>${escapeHtml(user.username || 'gopichand')}</code> &bull; <strong>Name:</strong> ${escapeHtml(user.displayName || 'Owner')}
       </div>
       <div style="display:grid;gap:10px;">
-        <button type="button" class="btn btn-primary" id="prof-send-otp-btn" onclick="requestProfileOtp()">
-          <i class="fas fa-envelope"></i> Send 6-Digit Email OTP to Registered Admin Email
-        </button>
-        <div id="prof-otp-status" style="display:none;font-size:12.5px;font-weight:600;color:#059669;background:#ecfdf5;padding:8px 10px;border-radius:8px;"></div>
-        <label style="font-size:12px;font-weight:700;margin:4px 0 0;">6-Digit Email OTP *</label>
-        <input id="prof-code" class="form-control" placeholder="Enter 6-digit code from email" maxlength="6" inputmode="numeric">
-        <label style="font-size:12px;font-weight:700;margin:4px 0 0;">New Username (optional — leave blank to keep current)</label>
-        <input id="prof-new-uname" class="form-control" placeholder="New username">
-        <label style="font-size:12px;font-weight:700;margin:4px 0 0;">New Password (min 6 chars, optional if only changing username)</label>
+        <label style="font-size:12px;font-weight:700;color:#334155;">New Username (optional)</label>
+        <input id="prof-new-uname" class="form-control" placeholder="Leave blank to keep current username">
+        <label style="font-size:12px;font-weight:700;color:#334155;">New Password (min 6 characters)</label>
         <input id="prof-new-pass" class="form-control" type="password" placeholder="Enter new password">
-        <button type="button" class="btn btn-green" onclick="updateProfilePassword()">
-          <i class="fas fa-check-circle"></i> Verify OTP &amp; Save Credentials
+        <button type="button" class="btn btn-green" style="margin-top:6px;padding:11px;font-weight:700;" onclick="updateProfilePassword()">
+          <i class="fas fa-check-circle"></i> Update Username / Password
         </button>
       </div>
     </div>
   `;
 }
 
-async function requestProfileOtp() {
-  const btn = document.getElementById('prof-send-otp-btn');
-  const st = document.getElementById('prof-otp-status');
-  if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sending OTP...'; }
-  try {
-    const token = localStorage.getItem('gcm_admin_token') || '';
-    const res = await fetch('/api/admin/profile/request-otp', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-      body: '{}'
-    });
-    const d = await res.json();
-    if (!d.success) return alert(d.error || 'Failed to send OTP');
-    _profileOtpChallenge = d.challenge_id;
-    if (st) {
-      st.style.display = 'block';
-      st.textContent = d.message || '6-digit OTP sent to your registered admin email!';
-    }
-  } finally {
-    if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-envelope"></i> Resend 6-Digit Email OTP'; }
-  }
-}
-
 async function updateProfilePassword() {
-  if (!_profileOtpChallenge) return alert('Please click Send 6-Digit Email OTP first.');
-  const code = document.getElementById('prof-code')?.value.trim();
   const new_username = document.getElementById('prof-new-uname')?.value.trim();
   const new_password = document.getElementById('prof-new-pass')?.value.trim();
-  if (!code || code.length !== 6) return alert('Enter the 6-digit OTP from your email.');
+  if (!new_username && !new_password) return showGcmToast('Enter a new username or new password.', 'error');
   const token = localStorage.getItem('gcm_admin_token') || '';
-  const res = await fetch('/api/admin/profile/update-password', {
+  const res = await fetch('/api/admin/profile/update-credentials', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-    body: JSON.stringify({ challenge_id: _profileOtpChallenge, code, new_username, new_password })
+    body: JSON.stringify({ new_username, new_password })
   });
   const d = await res.json();
-  if (!d.success) return alert(d.error || 'Update failed');
+  if (!d.success) return showGcmToast(d.error || 'Update failed', 'error');
   const user = JSON.parse(localStorage.getItem('gcm_admin_user') || '{}');
   user.username = d.username || user.username;
   localStorage.setItem('gcm_admin_user', JSON.stringify(user));
-  alert(d.message || 'Credentials updated successfully!');
+  showGcmToast(d.message || 'Credentials updated successfully!', 'success');
   document.getElementById('gcm-profile-modal').style.display = 'none';
 }
-
 
 let _activeTrainingDoubtId = null;
 function goToTrainAgentWithDoubt(id) {

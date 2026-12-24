@@ -3539,3 +3539,66 @@ h1, h2, h3, h4, h5, strong, b, th, .top-bar h1, .nav-item, .btn, .wa-thread-name
   box-shadow: 0 0 14px rgba(0, 229, 255, 0.7);
   transition: width 0.35s ease;
 }
+
+
+/* ── Ultra-Decorative Glassmorphism Toast Notifications (v57) ── */
+#gcm-toast-container {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 999999;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: min(400px, 92vw);
+  pointer-events: none;
+}
+.gcm-toast {
+  pointer-events: auto;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.94);
+  backdrop-filter: blur(18px);
+  color: #f8fafc;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  box-shadow: 0 18px 42px rgba(2, 6, 23, 0.45), 0 0 24px rgba(0, 229, 255, 0.16);
+  animation: gcmToastIn 0.28s cubic-bezier(0.21, 1.02, 0.73, 1) forwards;
+}
+.gcm-toast.success { border-color: rgba(16, 185, 129, 0.55); box-shadow: 0 18px 42px rgba(2, 6, 23, 0.45), 0 0 22px rgba(16, 185, 129, 0.22); }
+.gcm-toast.error { border-color: rgba(239, 68, 68, 0.6); box-shadow: 0 18px 42px rgba(2, 6, 23, 0.45), 0 0 22px rgba(239, 68, 68, 0.24); }
+.gcm-toast-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 16px;
+  background: linear-gradient(135deg, #00e5ff, #2563eb, #7c3aed);
+  color: #fff;
+}
+.gcm-toast.success .gcm-toast-icon { background: linear-gradient(135deg, #10b981, #059669); }
+.gcm-toast.error .gcm-toast-icon { background: linear-gradient(135deg, #f43f5e, #dc2626); }
+.gcm-toast-bar {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  width: 100%;
+  background: linear-gradient(90deg, #00e5ff, #2563eb, #9333ea, #d946ef);
+  animation: gcmToastBar 4.2s linear forwards;
+}
+@keyframes gcmToastIn {
+  from { opacity: 0; transform: translateX(30px) scale(0.96); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+@keyframes gcmToastBar {
+  from { width: 100%; }
+  to { width: 0%; }
+}
