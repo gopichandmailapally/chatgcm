@@ -1,243 +1,383 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Staff & Owner Login — Chat GCM</title>
-  <meta name="description" content="Authorized secure access portal for Chat GCM management and owner approvals.">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%232563eb'><path d='M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z'/></svg>">
-  <link rel="manifest" href="/manifest.json">
-  <meta name="theme-color" content="#0f172a">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate" />
+  <link rel="icon" type="image/png" href="/admin/assets/brand-icon.png" />
+  <title>ChatGCM — Secure AI Command Login</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   <style>
-    :root {
-      --primary: #2563eb;
-      --primary-dark: #1d4ed8;
-      --bg-dark: #0f172a;
-      --card-bg: #1e293b;
-      --text-main: #f8fafc;
-      --text-muted: #94a3b8;
-      --accent: #38bdf8;
-      --border-color: #334155;
-      --error: #ef4444;
-      --success: #10b981;
-    }
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif; }
     body {
-      background-color: var(--bg-dark);
-      color: var(--text-main);
-      display: flex;
-      flex-direction: column;
       min-height: 100vh;
+      background: #040816;
+      display: flex;
       align-items: center;
       justify-content: center;
-      padding: 1.5rem;
+      overflow: hidden;
+      position: relative;
+      padding: 20px;
     }
-    .login-card {
-      background: var(--card-bg);
-      border: 1px solid var(--border-color);
-      border-radius: 16px;
-      padding: 2.5rem 2rem;
+    /* Animated Gemini/Siri AI Nebula Clouds Background */
+    .ai-clouds {
+      position: fixed;
+      inset: -25%;
+      z-index: 0;
+      pointer-events: none;
+      filter: blur(75px);
+      opacity: 0.78;
+    }
+    .cloud {
+      position: absolute;
+      border-radius: 50%;
+      animation: cloudOrbit 18s ease-in-out infinite alternate;
+    }
+    .c1 { width: 55vw; height: 55vw; top: -10%; left: -10%; background: radial-gradient(circle, rgba(0,229,255,0.65), transparent 70%); animation-duration: 16s; }
+    .c2 { width: 52vw; height: 52vw; bottom: -12%; right: -8%; background: radial-gradient(circle, rgba(124,58,237,0.7), transparent 70%); animation-duration: 21s; animation-delay: -5s; }
+    .c3 { width: 46vw; height: 46vw; top: 20%; right: 15%; background: radial-gradient(circle, rgba(37,99,235,0.65), transparent 70%); animation-duration: 19s; animation-delay: -9s; }
+    .c4 { width: 40vw; height: 40vw; bottom: 12%; left: 18%; background: radial-gradient(circle, rgba(217,70,239,0.5), transparent 70%); animation-duration: 23s; animation-delay: -3s; }
+    @keyframes cloudOrbit {
+      0%   { transform: translate(0px, 0px) scale(1) rotate(0deg); }
+      50%  { transform: translate(70px, -50px) scale(1.14) rotate(120deg); }
+      100% { transform: translate(-50px, 60px) scale(0.95) rotate(240deg); }
+    }
+
+    .login-shell {
+      position: relative;
+      z-index: 2;
       width: 100%;
       max-width: 440px;
-      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+      border-radius: 26px;
+      padding: 3px;
+      background: conic-gradient(from 0deg, #00e5ff, #2563eb, #7c3aed, #d946ef, #00e5ff);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65), 0 0 40px rgba(0, 229, 255, 0.25);
     }
-    .brand-header {
-      text-align: center;
-      margin-bottom: 2rem;
+    .login-card {
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(24px);
+      border-radius: 23px;
+      padding: 32px 28px 28px;
+      color: #0f172a;
     }
-    .logo-badge {
-      display: inline-block;
-      background: var(--primary);
-      color: white;
-      font-weight: 700;
-      font-size: 1.25rem;
-      padding: 0.4rem 0.9rem;
-      border-radius: 10px;
-      margin-bottom: 0.75rem;
-    }
-    .brand-header h1 {
-      font-size: 1.5rem;
-      font-weight: 700;
-    }
-    .brand-header p {
-      font-size: 0.85rem;
-      color: var(--text-muted);
-      margin-top: 0.25rem;
-    }
-    .device-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.5rem;
-      background: rgba(37, 99, 235, 0.15);
-      border: 1px solid rgba(56, 189, 248, 0.25);
-      color: var(--accent);
-      padding: 0.35rem 0.75rem;
-      border-radius: 6px;
-      font-size: 0.75rem;
-      font-weight: 600;
-      margin-bottom: 1.5rem;
-      width: 100%;
+    .logo-wrap {
+      display: flex;
       justify-content: center;
+      margin-bottom: 18px;
     }
-    .form-group {
-      margin-bottom: 1.25rem;
-    }
-    label {
-      display: block;
-      font-size: 0.85rem;
-      font-weight: 600;
-      color: var(--text-main);
-      margin-bottom: 0.5rem;
-    }
-    input[type="text"], input[type="password"] {
+    .logo-wrap img {
       width: 100%;
-      padding: 0.75rem 1rem;
-      background: #0f172a;
-      border: 1px solid var(--border-color);
-      border-radius: 8px;
-      color: var(--text-main);
-      font-size: 0.95rem;
+      max-width: 260px;
+      height: auto;
+      object-fit: contain;
+    }
+    .sec-pill {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #1e40af;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 999px;
+      padding: 6px 14px;
+      margin-bottom: 20px;
+    }
+    label { display: block; font-size: 12.5px; font-weight: 700; color: #334155; margin-bottom: 6px; }
+    .inp {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 12px;
+      font-size: 14.5px;
       outline: none;
-      transition: border-color 0.2s;
+      margin-bottom: 14px;
+      transition: border-color 0.2s, box-shadow 0.2s;
     }
-    input[type="text"]:focus, input[type="password"]:focus {
-      border-color: var(--primary);
-    }
-    .btn-submit {
+    .inp:focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15); }
+    .btn-primary {
       width: 100%;
-      background: var(--primary);
-      color: white;
+      padding: 13px;
       border: none;
-      padding: 0.85rem;
-      border-radius: 8px;
-      font-size: 1rem;
-      font-weight: 600;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 800;
+      color: #fff;
       cursor: pointer;
-      transition: background 0.2s;
-      margin-top: 0.5rem;
+      background: linear-gradient(90deg, #0284c7, #2563eb, #7c3aed);
+      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.35);
+      transition: transform 0.15s, opacity 0.15s;
     }
-    .btn-submit:hover {
-      background: var(--primary-dark);
-    }
-    .error-alert {
+    .btn-primary:hover { transform: translateY(-1px); }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+    .err-box {
       display: none;
-      background: rgba(239, 68, 68, 0.15);
-      border: 1px solid rgba(239, 68, 68, 0.4);
-      color: #fca5a5;
-      padding: 0.75rem 1rem;
-      border-radius: 8px;
-      font-size: 0.85rem;
-      margin-bottom: 1.25rem;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #b91c1c;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 14px;
     }
-    .footer-links {
-      margin-top: 1.75rem;
+    .otp-row {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 8px;
+      margin: 14px 0 16px;
+    }
+    .otp-box {
+      width: 100%;
+      height: 50px;
       text-align: center;
-      font-size: 0.85rem;
-      color: var(--text-muted);
+      font-size: 22px;
+      font-weight: 800;
+      border: 2px solid #cbd5e1;
+      border-radius: 12px;
+      outline: none;
+      color: #0f172a;
     }
-    .footer-links a {
-      color: var(--accent);
-      text-decoration: none;
+    .otp-box:focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16); }
+    .meta-note {
+      text-align: center;
+      font-size: 12px;
+      color: #64748b;
+      margin-top: 14px;
+      line-height: 1.5;
     }
-    .footer-links a:hover {
-      text-decoration: underline;
+    .link-btn {
+      background: none;
+      border: none;
+      color: #2563eb;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      margin-top: 10px;
     }
   </style>
 </head>
 <body>
-  <div class="login-card">
-    <div class="brand-header">
-      <div class="logo-badge">GCM</div>
-      <h1>Chat GCM Portal</h1>
-      <p>Authorized Commercial Operations & Approvals</p>
-    </div>
+  <div class="ai-clouds">
+    <div class="cloud c1"></div>
+    <div class="cloud c2"></div>
+    <div class="cloud c3"></div>
+    <div class="cloud c4"></div>
+  </div>
 
-    <div class="device-badge">
-      <span>🔒</span> Enrolled Device Verification Active
-    </div>
-
-    <div id="error-alert" class="error-alert"></div>
-
-    <form id="login-form">
-      <div class="form-group">
-        <label for="username">Username / Access Key</label>
-        <input type="text" id="username" name="username" placeholder="Enter username or API key" required autocomplete="username">
+  <div class="login-shell">
+    <div class="login-card">
+      <div class="logo-wrap">
+        <img src="/admin/assets/brand-logo.png" alt="ChatGCM AI Company Management" />
       </div>
 
-      <div class="form-group">
+      <div class="sec-pill">
+        <i class="fas fa-shield-halved"></i>
+        <span>Email OTP Protected &bull; 2-Hour Web Session</span>
+      </div>
+
+      <div id="err-box" class="err-box"></div>
+
+      <!-- Step 1: Credentials -->
+      <form id="step1-form">
+        <label for="username">Username or Access Key</label>
+        <input id="username" class="inp" type="text" placeholder="Enter username (e.g. gopichand)" autocomplete="username" required />
         <label for="password">Password</label>
-        <input type="password" id="password" name="password" placeholder="Enter secure password" autocomplete="current-password">
+        <input id="password" class="inp" type="password" placeholder="Enter password" autocomplete="current-password" required />
+        <button id="step1-btn" class="btn-primary" type="submit">
+          <i class="fas fa-envelope-open-text"></i> Verify &amp; Send Email OTP
+        </button>
+      </form>
+
+      <!-- Step 2: 6-Digit Email OTP -->
+      <form id="step2-form" style="display:none;">
+        <div style="text-align:center; font-size:13.5px; color:#334155; font-weight:600;">
+          Enter 6-digit OTP sent to <strong id="masked-email" style="color:#2563eb;">your email</strong>
+        </div>
+        <div class="otp-row" id="otp-boxes">
+          <input class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]" required />
+          <input class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]" required />
+          <input class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]" required />
+          <input class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]" required />
+          <input class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]" required />
+          <input class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]" required />
+        </div>
+        <div style="text-align:center; font-size:12.5px; color:#475569; margin-bottom:14px;">
+          OTP expires in <strong id="otp-timer" style="color:#dc2626;">10:00</strong>
+        </div>
+        <button id="step2-btn" class="btn-primary" type="submit">
+          <i class="fas fa-lock-open"></i> Confirm OTP &amp; Enter Command Center
+        </button>
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <button type="button" class="link-btn" onclick="resetToStep1()">&larr; Back</button>
+          <button type="button" class="link-btn" id="resend-btn" onclick="resendOtp()">Resend OTP</button>
+        </div>
+      </form>
+
+      <div class="meta-note">
+        Web browser sessions automatically sign out every <strong>2 hours</strong>.<br>
+        All active devices are tracked for security.
       </div>
-
-      <button type="submit" id="submit-btn" class="btn-submit">Sign In</button>
-    </form>
-
-    <div class="footer-links">
-      <p><a href="#" id="reset-link">Forgot password or need device re-enrollment?</a></p>
-      <p style="margin-top: 0.5rem;"><a href="/">← Return to Public Homepage</a></p>
     </div>
   </div>
 
   <script>
-    const form = document.getElementById('login-form');
-    const errorAlert = document.getElementById('error-alert');
-    const resetLink = document.getElementById('reset-link');
+    let challengeId = "";
+    let timerInterval = null;
+    const boxes = Array.from(document.querySelectorAll(".otp-box"));
 
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      errorAlert.style.display = 'none';
+    function showErr(msg) {
+      const b = document.getElementById("err-box");
+      b.textContent = msg;
+      b.style.display = msg ? "block" : "none";
+    }
 
-      const username = document.getElementById('username').value.trim();
-      const password = document.getElementById('password').value;
-
-      // Check if entering Master API Key directly
-      if (username.startsWith('GCM_') || username.length > 20) {
-        localStorage.setItem('chatgcm_token', username);
-        localStorage.setItem('adminKey', username);
-        window.location.href = '/admin/';
-        return;
+    function getDeviceId() {
+      let id = localStorage.getItem("gcm_web_device_id");
+      if (!id) {
+        id = "web_" + Math.random().toString(36).slice(2, 12);
+        localStorage.setItem("gcm_web_device_id", id);
       }
+      return id;
+    }
 
+    function startCountdown(secs) {
+      clearInterval(timerInterval);
+      let rem = secs || 600;
+      const el = document.getElementById("otp-timer");
+      timerInterval = setInterval(() => {
+        rem--;
+        if (rem <= 0) {
+          clearInterval(timerInterval);
+          el.textContent = "Expired";
+          return;
+        }
+        const m = String(Math.floor(rem / 60)).padStart(2, "0");
+        const s = String(rem % 60).padStart(2, "0");
+        el.textContent = m + ":" + s;
+      }, 1000);
+    }
+
+    boxes.forEach((box, idx) => {
+      box.addEventListener("input", () => {
+        box.value = box.value.replace(/\D/g, "").slice(0, 1);
+        if (box.value && idx < boxes.length - 1) boxes[idx + 1].focus();
+      });
+      box.addEventListener("keydown", (e) => {
+        if (e.key === "Backspace" && !box.value && idx > 0) boxes[idx - 1].focus();
+      });
+      box.addEventListener("paste", (e) => {
+        const txt = (e.clipboardData.getData("text") || "").replace(/\D/g, "").slice(0, 6);
+        if (txt.length === 6) {
+          e.preventDefault();
+          boxes.forEach((b, i) => { b.value = txt[i] || ""; });
+          boxes[5].focus();
+        }
+      });
+    });
+
+    function resetToStep1() {
+      clearInterval(timerInterval);
+      document.getElementById("step2-form").style.display = "none";
+      document.getElementById("step1-form").style.display = "block";
+      showErr("");
+    }
+
+    document.getElementById("step1-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      showErr("");
+      const btn = document.getElementById("step1-btn");
+      btn.disabled = true;
+      btn.innerHTML = "<i class=fas fa-spinner fa-spin></i> Sending Email OTP...";
       try {
-        const res = await fetch('/api/admin/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username, password })
+        const res = await fetch("/api/admin/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            username: document.getElementById("username").value.trim(),
+            password: document.getElementById("password").value.trim(),
+            platform: "web",
+            device_id: getDeviceId(),
+            device_label: navigator.userAgent.slice(0, 80)
+          })
         });
-
-        const data = await res.json();
-        if (res.ok && data.token) {
-          localStorage.setItem('chatgcm_token', data.token);
-          localStorage.setItem('adminKey', data.token);
-          localStorage.setItem('userRole', data.role || 'SALES_MANAGER');
-          window.location.href = '/admin/';
-        } else {
-          errorAlert.textContent = data.error || 'Invalid credentials or device not enrolled.';
-          errorAlert.style.display = 'block';
+        const d = await res.json();
+        if (!d.success) {
+          showErr(d.error || "Login failed");
+          return;
+        }
+        if (d.otp_required) {
+          challengeId = d.challenge_id;
+          document.getElementById("masked-email").textContent = d.masked_email || "admin email";
+          document.getElementById("step1-form").style.display = "none";
+          document.getElementById("step2-form").style.display = "block";
+          boxes.forEach(b => b.value = "");
+          boxes[0].focus();
+          startCountdown(d.expires_in_seconds || 600);
         }
       } catch (err) {
-        // Fallback for API key direct entry
-        if (password === '' && username) {
-          localStorage.setItem('chatgcm_token', username);
-          localStorage.setItem('adminKey', username);
-          window.location.href = '/admin/';
-        } else {
-          errorAlert.textContent = 'Connection failure. Please verify network and server status.';
-          errorAlert.style.display = 'block';
-        }
+        showErr("Network error while contacting server.");
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = "<i class=fas fa-envelope-open-text></i> Verify &amp; Send Email OTP";
       }
     });
 
-    resetLink.addEventListener('click', (e) => {
+    document.getElementById("step2-form").addEventListener("submit", async (e) => {
       e.preventDefault();
-      alert('For security reasons, password resets and device enrollments must be authorized directly by the Managing Director via enrolled primary station.');
+      showErr("");
+      const code = boxes.map(b => b.value).join("");
+      if (code.length !== 6) return showErr("Please enter all 6 digits of the OTP.");
+      const btn = document.getElementById("step2-btn");
+      btn.disabled = true;
+      btn.innerHTML = "<i class=fas fa-spinner fa-spin></i> Verifying OTP...";
+      try {
+        const res = await fetch("/api/admin/verify-otp", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            challenge_id: challengeId,
+            code,
+            platform: "web",
+            device_id: getDeviceId(),
+            device_label: navigator.userAgent.slice(0, 80)
+          })
+        });
+        const d = await res.json();
+        if (!d.success) {
+          showErr(d.error || "Invalid OTP");
+          return;
+        }
+        localStorage.setItem("gcm_admin_token", d.token);
+        localStorage.setItem("gcm_admin_user", JSON.stringify(d.user || {}));
+        localStorage.setItem("gcm_admin_expires_at", String(d.expires_at || (Math.floor(Date.now() / 1000) + 7200)));
+        window.location.href = "/admin/";
+      } catch (err) {
+        showErr("Network error verifying OTP.");
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = "<i class=fas fa-lock-open></i> Confirm OTP &amp; Enter Command Center";
+      }
     });
+
+    async function resendOtp() {
+      if (!challengeId) return;
+      showErr("");
+      const res = await fetch("/api/admin/resend-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ challenge_id: challengeId })
+      });
+      const d = await res.json();
+      if (d.success) {
+        startCountdown(d.expires_in_seconds || 600);
+        alert("A new 6-digit OTP has been sent to " + (d.masked_email || "your email"));
+      } else {
+        showErr(d.error || "Failed to resend OTP");
+      }
+    }
   </script>
 </body>
 </html>
-

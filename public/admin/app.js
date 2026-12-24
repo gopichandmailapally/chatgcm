@@ -4995,3 +4995,97 @@ document.addEventListener('DOMContentLoaded', () => {
     if (chatBox) chatBox.classList.toggle('gcm-siri-active', Boolean(isRec || isPlay));
   }, 350);
 })();
+
+
+// ── Web 2-Hour Auto-Logout & Logged-In Devices Security (v48) ────────────
+async function signOutAdmin(reason) {
+  try {
+    const token = localStorage.getItem('gcm_admin_token') || '';
+    if (token) {
+      await fetch('/api/admin/logout', {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}` }
+      }).catch(() => {});
+    }
+  } finally {
+    localStorage.removeItem('gcm_admin_token');
+    localStorage.removeItem('gcm_admin_user');
+    localStorage.removeItem('gcm_admin_expires_at');
+    if (reason) alert(reason);
+    window.location.href = '/login.html';
+  }
+}
+
+(function enforceWebTwoHourSession() {
+  const token = localStorage.getItem('gcm_admin_token');
+  if (!token) {
+    window.location.href = '/login.html';
+    return;
+  }
+  setInterval(() => {
+    const exp = Number(localStorage.getItem('gcm_admin_expires_at') || 0);
+    const now = Math.floor(Date.now() / 1000);
+    if (exp > 0 && now > exp) {
+      signOutAdmin('Web session expired after 2 hours. Please sign in with Email OTP.');
+    }
+  }, 15000);
+})();
+
+async function openLoggedDevicesModal() {
+  const token = localStorage.getItem('gcm_admin_token') || '';
+  const res = await fetch('/api/admin/devices', {
+    headers: { 'Authorization': `Bearer ${token}` }
+  });
+  if (res.status === 401) return signOutAdmin('Session expired. Please sign in again.');
+  const d = await res.json();
+  const list = d.devices || [];
+  let modal = document.getElementById('gcm-devices-modal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'gcm-devices-modal';
+    modal.style.cssText = 'position:fixed;inset:0;z-index:99998;background:rgba(15,23,42,0.65);display:flex;align-items:center;justify-content:center;padding:16px;';
+    document.body.appendChild(modal);
+  }
+  modal.style.display = 'flex';
+  modal.innerHTML = `
+    <div style="background:#fff;border-radius:16px;max-width:620px;width:100%;padding:20px;max-height:80vh;overflow-y:auto;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <h3 style="margin:0;"><i class="fas fa-shield-halved" style="color:#2563eb;"></i> Logged-in Devices (${list.length})</h3>
+        <button class="btn btn-sm btn-outline" onclick="document.getElementById('gcm-devices-modal').style.display='none'">Close</button>
+      </div>
+      <div style="display:grid;gap:8px;margin-bottom:14px;">
+        ${list.map(dev => `
+          <div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <div style="font-size:12.5px;">
+              <strong>${escapeHtml(dev.username)}</strong> &bull; <span class="badge">${escapeHtml((dev.platform || 'web').toUpperCase())}</span><br>
+              <span style="color:#475569;">${escapeHtml(dev.device_label || 'Unknown')} &bull; IP: ${escapeHtml(dev.ip_address || '-')}</span><br>
+              <span style="color:#64748b;">${dev.expires_at ? 'Web 2h Auto-Logout' : 'Mobile Permanent Session'}</span>
+            </div>
+            <button class="btn btn-sm btn-danger" onclick="revokeDevice('${escapeHtml(dev.token_hash)}')">Revoke</button>
+          </div>
+        `).join('') || '<div>No active sessions.</div>'}
+      </div>
+      <button class="btn btn-danger" style="width:100%;" onclick="revokeAllDevices()">Logout All Devices (Require OTP Everywhere)</button>
+    </div>
+  `;
+}
+
+async function revokeDevice(hash) {
+  const token = localStorage.getItem('gcm_admin_token') || '';
+  await fetch('/api/admin/devices/revoke', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+    body: JSON.stringify({ token_hash: hash })
+  });
+  openLoggedDevicesModal();
+}
+
+async function revokeAllDevices() {
+  const token = localStorage.getItem('gcm_admin_token') || '';
+  await fetch('/api/admin/devices/revoke', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+    body: JSON.stringify({ all: true })
+  });
+  signOutAdmin('All devices logged out. OTP will be required on next login.');
+}

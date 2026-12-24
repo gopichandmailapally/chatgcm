@@ -13,6 +13,7 @@
 import { Request, Response, NextFunction } from 'express';
 import crypto from 'node:crypto';
 import { db } from '../db/database.js';
+import { verifyAdminSessionToken } from '../api/auth-otp-service.js';
 
 export type UserRole = 'SUPER_ADMIN' | 'TENANT_ADMIN' | 'SALES_MANAGER' | 'SALES_AGENT' | 'AUDITOR';
 
@@ -85,6 +86,10 @@ export function extractAndVerifyToken(req: Request): AuthenticatedUser | null {
       displayName: 'Ramesh (Field Engineer)'
     };
   }
+
+  // 1B. OTP-verified Session Token Lookup (2h Web / Permanent Mobile)
+  const otpSess = verifyAdminSessionToken(rawToken);
+  if (otpSess) return otpSess as any;
 
   // 2. Database API Token Lookup (SHA-256 hashed storage)
   try {

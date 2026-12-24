@@ -8,6 +8,9 @@ import { chatRouter } from './api/chat-routes.js';
 import { crmRouter } from './api/crm-routes.js';
 import { calculatorRouter } from './api/calculator-routes.js';
 import { adminRouter } from './api/admin-routes.js';
+import crypto from 'node:crypto';
+import { db } from './db/database.js';
+import { handleAdminLoginWithOtp, handleVerifyOtp, handleResendOtp, ensureOtpSessionTables } from './api/auth-otp-service.js';
 import { gcmAiRouter } from './api/gcm-ai-routes.js';
 import { whatsappRouter } from './api/whatsapp-routes.js';
 import { startFollowUpScheduler } from './cron/follow-up-engine.js';
@@ -77,59 +80,40 @@ app.use('/api/chat/whatsapp-webhook', whatsappRouter); // convenient alias
 app.use('/api/calc', calculatorRouter);
 
 // 4B. Public Authentication Endpoint for Staff & Owner Command Center
-app.post('/api/admin/login', (req, res) => {
-  const { username, password, pin, key } = req.body || {};
-  const masterKey = process.env.ADMIN_API_KEY || 'gcm_master_admin_secret_2026_secure';
+app.post('/api/admin/login', handleAdminLoginWithOtp);
+app.post('/api/admin/verify-otp', handleVerifyOtp);
+app.post('/api/admin/resend-otp', handleResendOtp);
 
-  const cleanUser = String(username || '').trim().toLowerCase();
-  const cleanPass = String(password || pin || key || '').trim();
+app.post('/api/admin/logout', (req, res) => {
+  try {
+    ensureOtpSessionTables();
+    const auth = String(req.headers.authorization || '');
+    const tok = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+    if (tok) {
+      const h = crypto.createHash('sha256').update(tok).digest('hex');
+      db.prepare('DELETE FROM admin_sessions WHERE token_hash = ?').run(h);
+    }
+  } catch {}
+  res.json({ success: true });
+});
 
-  // 1. Direct Master API Key Check
-  if (cleanUser.startsWith('gcm_') || cleanPass === masterKey || cleanUser === masterKey) {
-    return res.json({
-      success: true,
-      token: masterKey,
-      role: 'SUPER_ADMIN',
-      user: { id: 'usr_owner_gopichand', username: 'gopichand', displayName: 'Gopichand (Master Admin / Owner)' }
-    });
+app.get('/api/admin/devices', requireAuth, (_req, res) => {
+  ensureOtpSessionTables();
+  const now = Math.floor(Date.now() / 1000);
+  db.prepare('DELETE FROM admin_sessions WHERE expires_at IS NOT NULL AND expires_at < ?').run(now);
+  const devices = db.prepare('SELECT token_hash, token_preview, username, role, display_name, platform, device_id, device_label, ip_address, expires_at, last_active_at, created_at FROM admin_sessions ORDER BY last_active_at DESC').all();
+  res.json({ success: true, devices });
+});
+
+app.post('/api/admin/devices/revoke', requireAuth, (req, res) => {
+  ensureOtpSessionTables();
+  const { token_hash, all } = req.body || {};
+  if (all) {
+    db.prepare('DELETE FROM admin_sessions').run();
+  } else if (token_hash) {
+    db.prepare('DELETE FROM admin_sessions WHERE token_hash = ?').run(String(token_hash));
   }
-
-  // 2. Master Admin / Owner Login (gopichand / owner / admin)
-  const isMasterUser = cleanUser === 'gopichand' || cleanUser === 'admin' || cleanUser === 'owner' || cleanUser === '9912399224';
-  const isMasterPass = cleanPass === 'Gcm@2026#Admin' || cleanPass === '99224' || cleanPass === 'gcm2026' || cleanPass === masterKey;
-
-  if (isMasterUser && isMasterPass) {
-    return res.json({
-      success: true,
-      token: masterKey,
-      role: 'SUPER_ADMIN',
-      user: { id: 'usr_owner_gopichand', username: 'gopichand', displayName: 'Gopichand (Master Admin / Owner)' }
-    });
-  }
-
-  // 3. Staff Logins
-  if (cleanUser === 'venkatesh' && (cleanPass === 'Gcm@Venkatesh2026' || cleanPass === 'venkatesh2026')) {
-    return res.json({
-      success: true,
-      token: 'GCM_TOKEN_VENKATESH_COMMERCIAL',
-      role: 'SALES_MANAGER',
-      user: { id: 'usr_staff_venkatesh', username: 'venkatesh', displayName: 'Venkatesh (Technical Consultant)' }
-    });
-  }
-
-  if (cleanUser === 'ramesh' && (cleanPass === 'Gcm@Ramesh2026' || cleanPass === 'ramesh2026')) {
-    return res.json({
-      success: true,
-      token: 'GCM_TOKEN_RAMESH_FIELD',
-      role: 'SALES_AGENT',
-      user: { id: 'usr_staff_ramesh', username: 'ramesh', displayName: 'Ramesh (Field Engineer)' }
-    });
-  }
-
-  return res.status(401).json({
-    success: false,
-    error: 'Invalid credentials. Please verify your username and password.'
-  });
+  res.json({ success: true });
 });
 
 // 5. Protected Administrative & CRM Routes (Enforces Authentication & RBAC Tenant Scope)
