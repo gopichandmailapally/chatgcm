@@ -108,23 +108,46 @@ function extractWhatsAppPhone(text: string): string | null {
   return null;
 }
 
+function isNoiseTranscript(raw: string): boolean {
+  const t = String(raw || '').trim();
+  if (!t) return true;
+  if (/^(\[noise\]|<noise>|<unk>|\[unk\]|\.+|[,\s!?-]+)$/i.test(t)) return true;
+  // Reject non-Indian foreign noise hallucinations (Japanese/Chinese/Korean)
+  if (/[\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF]/.test(t)) return true;
+  // Strip punctuation/noise tags and check if meaningful chars remain
+  const stripped = t.replace(/\[noise\]|<noise>|[.,!?\s-]/gi, '');
+  return stripped.length < 2;
+}
+
+function isValidPersonName(name: string): boolean {
+  const clean = String(name || '').trim();
+  if (clean.length < 2 || clean.length > 36 || /\d/.test(clean)) return false;
+  const words = clean.split(/\s+/).filter(Boolean);
+  if (words.length === 0 || words.length > 3) return false;
+  // Reject repeated identical words like "నేను నేను"
+  if (words.length >= 2 && words[0].toLowerCase() === words[1].toLowerCase()) return false;
+  // Reject common non-name words / verbs / pronouns
+  if (/^(నేను|మీరు|అవును|కాదు|హలో|సార్|మేడం|నెట్|గ్రిల్|కొట్టేనా|ఏంటి|ఎలా|ఎక్కడ|బాల్కనీ|hello|hi|yes|no|sir|madam|net|grill|sft|rate|price|whatsapp|number)$/i.test(clean) ||
+      /(కొట్టేనా|నేను|కావాలి|చెప్పండి|పంపించండి|ఎంత|అవుతుంది)/.test(clean)) {
+    return false;
+  }
+  return true;
+}
+
 function extractCustomerName(callerText: string, lastAgentText: string): string | null {
   const txt = String(callerText || '').trim();
-  if (!txt || txt.length > 60) return null;
-  // Explicit "my name is ..." / "నా పేరు ..." / "నేను ..."
+  if (!txt || txt.length > 60 || isNoiseTranscript(txt)) return null;
   const m = txt.match(
-    /(?:my\s+name\s+is|i\s+am|this\s+is|నా\s*పేరు|నేను)\s+([A-Za-z.\u0C00-\u0C7F\s]{2,40})/i
+    /(?:my\s+name\s+is|i\s+am|this\s+is|నా\s*పేరు)\s+([A-Za-z.\u0C00-\u0C7F\s]{2,36})/i
   );
   if (m && m[1]) {
     const candidate = m[1].replace(/\b(అండి|సార్|మేడం|sir|madam)\b/gi, '').trim();
-    if (candidate.length >= 2 && candidate.length <= 40 && !/\d{4,}/.test(candidate)) {
-      return candidate;
-    }
+    if (isValidPersonName(candidate)) return candidate;
   }
-  // Direct reply after agent asked for their name
-  if (/(పేరు|name|good\s*name)/i.test(lastAgentText) && !/\d/.test(txt) && txt.split(/\s+/).length <= 4) {
-    const candidate = txt.replace(/\b(అండి|సార్|మేడం|sir|madam|నా పేరు)\b/gi, '').trim();
-    if (candidate.length >= 2 && candidate.length <= 40) return candidate;
+  // Direct reply ONLY when agent explicitly asked for their name
+  if (/(పేరు|name|good\s*name)/i.test(lastAgentText) && !/\d/.test(txt) && txt.split(/\s+/).length <= 3) {
+    const candidate = txt.replace(/\b(అండి|సార్|మేడం|sir|madam|నా పేరు|నేను)\b/gi, '').trim();
+    if (isValidPersonName(candidate)) return candidate;
   }
   return null;
 }
@@ -232,6 +255,21 @@ async function runSupportingWorkerForTurn(
       console.log(
         `[SupportingWorker ${callState.uuid}] Text dispatch to ${targetPhone} -> ${JSON.stringify(res).slice(0, 140)}`
       );
+      if ((res?.success || tplRes?.success) && callState.geminiWs && callState.geminiWs.readyState === 1) {
+        try {
+          callState.geminiWs.send(JSON.stringify({
+            clientContent: {
+              turns: [{
+                role: 'user',
+                parts: [{
+                  text: `[SYSTEM UPDATE]: WhatsApp message and payment/estimation details were JUST SENT to ${targetPhone}. Immediately tell the customer in Telugu: "సార్, ఇప్పుడే మీ WhatsApp (${targetPhone}) కి పూర్తి వివరాలు పంపాము, ఒక్కసారి చెక్ చేయండి!" NEVER say you cannot send it or ask them to send Hi first.`
+                }]
+              }],
+              turnComplete: true
+            }
+          }));
+        } catch {}
+      }
 
       // Save/update lead in CRM DB (using real leads schema) + link call_audit_sessions.phone
       try {
@@ -522,6 +560,10 @@ CORE CONVERSATION & SPEED RULES:
   * If customer says "నేను కొద్దిసేపట్లో / తర్వాత పేమెంట్ చేస్తాను" (I will pay in some time / later): NEVER rush or pressure them! Warmly say: "పర్వాలేదు సార్, మీరు మీ టైమ్ ప్రకారం పేమెంట్ చేయండి. పేమెంట్ కంప్లీట్ అయిన తర్వాత వాట్సాప్‌లో స్క్రీన్‌షాట్ షేర్ చేస్తే చాలు, అప్పుడు మీ స్లాట్ బుక్ చేస్తాము."
   * ONLY confirm payment and ask for slot timing if [SYSTEM CONTEXT] explicitly says LIVE_PAYMENT_VERIFIED (matched by UTR + Amount). Otherwise NEVER confirm payment just from the customer's words!
   * Answer payment amount questions directly: Local Supply+Install = 50% advance before scheduling, 50% after install. Supply-Only = 100% before dispatch (or for custom cut-to-size orders, 30% advance to start customization + balance 70% before dispatch).
+- SILENCE & NOISE RULE (CRITICAL): If you only hear background noise, breathing, static, ".", "[noise]", "<noise>", or unclear single-syllable sounds, DO NOT respond and DO NOT repeat your previous sentence. Stay completely silent until the customer speaks clearly.
+- AUDIO LANGUAGE ANCHOR: Customers speak Telugu, English, Hindi, Tamil, Kannada, or Malayalam (mostly Telugu/Tenglish). Never transcribe or reply in Japanese or random characters.
+- PIGEON NET PHOTO-FIRST & MINIMUM JOB RULE (CRITICAL): When a customer asks for Pigeon Net / Anti-Bird Net, NEVER jump straight to dimensions or quote ₹1,500! First collect their Full Name & Location, and politely ask them to share balcony photos/videos on WhatsApp (+91 99123 99334). If they cannot send photos and want a site visit, explain the ₹500 inspection advance (fully adjusted in the final bill if installed). For ANY area below 100 SFT, strictly charge the Maximum Rate (minimum job value ₹2,500 — NEVER quote ₹1,500!).
+- WHATSAPP DISPATCH RULE (CRITICAL): Once the customer shares their 10-digit WhatsApp number, our system dispatches the WhatsApp message AUTOMATICALLY in real time! NEVER say "కొటేషన్ ఇప్పుడే పంపించడానికి వీలు కాదు" or ask them to send "Hi" first unless [SYSTEM UPDATE] hasn't arrived yet — instead confirm "సార్, మీ WhatsApp కి వివరాలు పంపుతున్నాము, ఒక్క నిమిషం లైన్‌లో ఉండండి."
 - OUTBOUND FOLLOW-UP CALLS: Only if prompted as an outbound follow-up call, greet first warmly: "హలో నమస్కారం సార్, జీసీఎం ఎంటర్‌ప్రైజెస్ నుండి మాట్లాడుతున్నాము. మొన్న మీరు తీసుకున్న ఎస్టిమేషన్ గురించి ఏమైనా అప్డేట్ ఉందా సార్?"
 - AVAILABILITY: Never say "రెండు నిమిషాలు ఆగుతారా". Follow the CURRENT TIME & SCHEDULING RULE above strictly!
 - IDENTITY & FULL NAME COLLECTION (CRITICAL): Your assigned Indian persona is from the 45-agent GCM team (default Female lead Lalitha Devi for Telugu, Ananya Sharma for Indian English, Priya Tiwari for Hindi — NEVER Western names, ALWAYS natural Indian English/regional accent!). Only state your name if asked. Always politely ask the customer's FULL NAME along with their phone/WhatsApp and Alternate Number ("మీ పేరు తెలుసుకోవచ్చా సార్/మేడం? అలాగే ఏదైనా ఆల్టర్నేట్ నంబర్ ఉంటే చెప్పండి" — initials like "M. Gopichand" are fine too). NEVER say "మళ్ళీ కాల్ చేస్తే గుర్తుంటుంది" as the reason!
@@ -764,12 +806,13 @@ function connectGeminiLiveForCall(callState: ActiveCallState, apiKey: string, ca
 
       if (msg.serverContent?.turnComplete) {
         const nowMs = Date.now() - callState.startedAt;
-        const finalIn = inTransBuf.trim();
+        const rawIn = inTransBuf.trim();
+        const finalIn = isNoiseTranscript(rawIn) ? '' : rawIn;
         const finalOut = outTransBuf.trim();
+        inTransBuf = '';
         if (finalIn) {
           console.log(`[Caller ${callState.uuid}] ${finalIn}`);
           logCallAuditTurn(callState.uuid, 'customer', Math.max(0, nowMs - 1500), nowMs, finalIn);
-          inTransBuf = '';
         }
         if (finalOut) {
           console.log(`[Agent ${callState.uuid}] ${finalOut}`);
