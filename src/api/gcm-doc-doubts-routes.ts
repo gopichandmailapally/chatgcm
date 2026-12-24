@@ -169,9 +169,9 @@ export function registerDocAndDoubtRoutes(router: Router) {
       const customTerms: string[] = Array.isArray(body.terms)
         ? body.terms.map((t: any) => String(t).trim()).filter(Boolean)
         : [
-            isGst ? 'GST 18% included/applicable as per tax invoice' : 'Cash Bill (Non-GST)',
+            isGst ? 'Product-wise GST (5% Nets/Grass supply, 18% Grills/Hangers/Installation) as per HSN' : 'Cash Bill (Non-GST)',
             subtype === 'supply_only'
-              ? 'Supply Only: E-Way Bill & GST Invoice mandatory for material dispatch'
+              ? 'Supply Only: GST Invoice & E-Way Bill mandatory for material dispatch (Product-wise GST 5% / 18% as per HSN)'
               : 'Supply & Installation included as per site measurements',
             '50% Advance payment required to confirm order & schedule work',
             'Balance payable upon completion of work / before dispatch'
@@ -183,11 +183,11 @@ export function registerDocAndDoubtRoutes(router: Router) {
 
       const normalizedItems = items.map((it: any) => ({
         description: String(it.description || it.name || 'Safety Net / Grill'),
-        hsn: String(it.hsn || '5608'),
+        ...(it.hsn ? { hsn: String(it.hsn) } : {}),
         qty: Number(it.qty || 1),
         unit: String(it.unit || 'SQFT'),
         rate: Number(it.rate || 0),
-        gst_rate: isGst ? Number(it.gst_rate ?? 18) : 0,
+        ...(isGst && it.gst_rate !== undefined && it.gst_rate !== null && it.gst_rate !== '' ? { gst_rate: Number(it.gst_rate) } : {}),
         specs: Array.isArray(it.specs) ? it.specs : (it.specs ? [String(it.specs)] : [])
       }));
 
@@ -195,7 +195,7 @@ export function registerDocAndDoubtRoutes(router: Router) {
         String(body.notes || 'Generated via ChatGCM AI Studio & GCM Enterprises Official Bridge').trim()
       ];
       if (subtype === 'supply_only') {
-        notesParts.push('Mode: Supply Only (18% GST Mandatory for E-Way Bill)');
+        notesParts.push('Mode: Supply Only (Product-wise GST Mandatory for E-Way Bill)');
       }
       if (partPayment > 0) {
         notesParts.push(`Part Payment Collected: Rs. ${partPayment}`);

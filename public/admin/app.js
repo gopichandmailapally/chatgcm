@@ -3238,6 +3238,7 @@ function switchGcmAiSubtab(sub, btnEl) {
 }
 
 async function loadGcmAiStudio() {
+  if (typeof loadAiDoubtsQueue === 'function') loadAiDoubtsQueue();
   try {
     const res = await fetch('/api/admin/gcm-ai/overview');
     const data = await res.json();
@@ -4768,6 +4769,11 @@ async function loadAiDoubtsQueue() {
     const counts = d.counts || {};
     const badge = document.getElementById('ai-doubts-badge');
     if (badge) badge.textContent = String(counts.pending || 0);
+    const sbBadge = document.getElementById('sidebar-doubts-badge');
+    if (sbBadge) {
+      sbBadge.textContent = `${counts.pending || 0} Doubts`;
+      sbBadge.style.display = (counts.pending || 0) > 0 ? 'inline-block' : 'none';
+    }
 
     const banner = document.getElementById('ai-doubts-top-banner');
     const bannerTxt = document.getElementById('ai-doubts-banner-text');
