@@ -29,6 +29,19 @@ import { logLeadActivity } from '../crm/lead-service.js';
 import { requireAuth, extractAndVerifyToken } from '../middleware/auth.js';
 
 
+
+async function waitWithLiveTyping(messageId: string | undefined, totalDelayMs: number) {
+  let remaining = Math.max(4000, Math.min(120000, totalDelayMs));
+  while (remaining > 0) {
+    if (messageId) {
+      markWhatsAppAsRead(messageId).catch(() => {});
+    }
+    const chunk = Math.min(20000, remaining);
+    await new Promise((resolve) => setTimeout(resolve, chunk));
+    remaining -= chunk;
+  }
+}
+
 export const whatsappRouter = Router();
 
 // ── 0. Server-Sent Events (SSE) Live Broadcast Pool ─────────────────────────
@@ -353,13 +366,25 @@ whatsappRouter.post('/webhook', (req, res) => {
         )`);
       } catch {}
 
-      // Check prior Voice Call continuity for this phone number
+      // Check prior Voice Call + Agent Call Notes continuity for this phone number
       let priorCallNote = '';
+      let hasCallNotesSummary = false;
       try {
-        const lastCall = db.prepare(`SELECT product_interest, summary_text, language, created_at FROM voice_call_logs WHERE caller_phone LIKE ? ORDER BY created_at DESC LIMIT 1`).get(`%${cleanPhone}%`) as any;
-        if (lastCall && history.length <= 2) {
-          const prod = lastCall.product_interest || 'our services';
-          priorCallNote = `Namaste! Earlier we spoke on call regarding *${prod}*. Just confirming we are continuing right from our call discussion — `;
+        const noteRow = db.prepare(`SELECT customer_name, specs_requested, measurements_given, measurements_adjusted, important_points FROM agent_call_notes WHERE customer_phone LIKE ? ORDER BY created_at DESC LIMIT 1`).get(`%${cleanPhone}%`) as any;
+        const lastCall = db.prepare(`SELECT product_interest, summary_text FROM voice_call_logs WHERE caller_phone LIKE ? ORDER BY created_at DESC LIMIT 1`).get(`%${cleanPhone}%`) as any;
+        if ((noteRow || lastCall) && history.length <= 2) {
+          const pts: string[] = [];
+          if (noteRow?.specs_requested) pts.push(`• *Specs:* ${noteRow.specs_requested}`);
+          if (noteRow?.measurements_adjusted || noteRow?.measurements_given) pts.push(`• *Measurements:* ${noteRow.measurements_adjusted || noteRow.measurements_given}`);
+          if (noteRow?.important_points) pts.push(`• *Key Points:* ${noteRow.important_points}`);
+          if (pts.length > 0) {
+            hasCallNotesSummary = true;
+            const cname = noteRow?.customer_name ? ` ${noteRow.customer_name}` : '';
+            priorCallNote = `Namaste${cname}! Earlier on our phone call we noted these details:\n${pts.join('\n')}\n\nPlease confirm if everything above is okay so we can proceed from here — `;
+          } else if (lastCall) {
+            const prod = lastCall.product_interest || 'our services';
+            priorCallNote = `Namaste! Earlier we spoke on call regarding *${prod}*. Just confirming we are continuing right from our call discussion — `;
+          }
         }
       } catch {}
 
@@ -384,12 +409,17 @@ whatsappRouter.post('/webhook', (req, res) => {
         }
       }
 
-      // Human-like Typing Delay (4s to 8.5s) + Meta Typing Indicator
-      if (typeof messageId !== 'undefined' && messageId) {
-        markWhatsAppAsRead(messageId).catch(() => {});
+      // Dynamic Human Typing Delay (4s-8.5s short, 10s-28s medium, 35s-120s detailed notes/quotes)
+      // Refreshes Meta typing_indicator every 20s so "typing..." stays active throughout!
+      let typingDelayMs = 4500;
+      if (hasCallNotesSummary || replyText.length > 450) {
+        typingDelayMs = Math.min(120000, Math.max(35000, replyText.length * 75));
+      } else if (replyText.length > 140) {
+        typingDelayMs = Math.min(28000, Math.max(10000, replyText.length * 60));
+      } else {
+        typingDelayMs = Math.min(8500, Math.max(4000, replyText.length * 35));
       }
-      const typingDelayMs = Math.min(8500, Math.max(4000, replyText.length * 22));
-      await new Promise((resolve) => setTimeout(resolve, typingDelayMs));
+      await waitWithLiveTyping(typeof messageId !== 'undefined' ? messageId : undefined, typingDelayMs);
 
       console.log(`💬 [GCM Enterprises Sales Team] To +${senderPhone} (after ${typingDelayMs}ms typing): "${replyText.substring(0, 80)}..."`);
 
