@@ -152,7 +152,7 @@ function parsePhpMailConfig() {
   }
 }
 
-export async function sendOtpEmail(code: string, username: string, deviceLabel: string, purpose: string = 'login') {
+export async function sendOtpEmail(code: string, username: string, deviceLabel: string, purpose: string = 'login', targetEmail?: string) {
   const cfg = parsePhpMailConfig();
   if (!cfg.user || !cfg.pass || !cfg.recipient) throw new Error('Email service not configured.');
   const transporter = nodemailer.createTransport({
@@ -181,7 +181,7 @@ export async function sendOtpEmail(code: string, username: string, deviceLabel: 
 
   await transporter.sendMail({
     from: `"${cfg.fromName}" <${cfg.fromEmail || cfg.user}>`,
-    to: cfg.recipient,
+    to: targetEmail || cfg.recipient,
     subject: `ChatGCM Verification Code: ${code}`,
     html
   });
@@ -345,9 +345,13 @@ export async function handleForgotRequest(req: Request, res: Response) {
 
     const emailInput = String(req.body?.email || '').trim().toLowerCase();
     const cfg = parsePhpMailConfig();
-    const validRecipient = String(cfg.recipient || '').trim().toLowerCase();
+    const allowedEmails = new Set([
+      String(cfg.recipient || '').trim().toLowerCase(),
+      'gcmsafetynets@gmail.com',
+      'gopichandmailapally@gmail.com'
+    ].filter(Boolean));
 
-    if (!emailInput || !validRecipient || emailInput !== validRecipient) {
+    if (!emailInput || !allowedEmails.has(emailInput)) {
       return res.status(400).json({ success: false, error: 'Entered email does not match our authorized administrator email.' });
     }
 
@@ -359,7 +363,7 @@ export async function handleForgotRequest(req: Request, res: Response) {
       VALUES (?, 'gopichand', 'SUPER_ADMIN', 'usr_owner_gopichand', 'Gopichand', ?, 'reset', 'web', ?, ?)
     `).run(challengeId, code, `Recovery (${ip})`, expiresAt);
 
-    await sendOtpEmail(code, 'gopichand', `IP: ${ip}`, 'reset');
+    await sendOtpEmail(code, 'gopichand', `IP: ${ip}`, 'reset', emailInput);
     return res.json({ success: true, challenge_id: challengeId, expires_in_seconds: 600 });
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err?.message || 'Recovery failed' });
@@ -401,11 +405,7 @@ export async function handleProfileRequestOtp(req: Request, res: Response) {
     ensureOtpSessionTables();
     const user = (req as any).user;
     const uname = String(user?.username || 'gopichand');
-    const emailInput = String(req.body?.email || '').trim().toLowerCase();
     const cfg = parsePhpMailConfig();
-    if (!emailInput || emailInput !== String(cfg.recipient || '').trim().toLowerCase()) {
-      return res.status(400).json({ success: false, error: 'Please confirm your registered admin email address.' });
-    }
     const code = String(crypto.randomInt(100000, 999999));
     const challengeId = 'PWD-' + crypto.randomBytes(12).toString('hex');
     const expiresAt = Math.floor(Date.now() / 1000) + 600;
@@ -414,8 +414,9 @@ export async function handleProfileRequestOtp(req: Request, res: Response) {
       VALUES (?, ?, ?, ?, ?, ?, 'password_change', 'web', 'Admin Profile', ?)
     `).run(challengeId, uname, user?.role || 'SUPER_ADMIN', user?.id || 'usr_owner_gopichand', user?.displayName || uname, code, expiresAt);
 
-    await sendOtpEmail(code, uname, 'Admin Profile Security', 'password_change');
-    return res.json({ success: true, challenge_id: challengeId });
+    const targets = Array.from(new Set([cfg.recipient, 'gopichandmailapally@gmail.com'].filter(Boolean))).join(',');
+    await sendOtpEmail(code, uname, 'Admin Profile Security', 'password_change', targets);
+    return res.json({ success: true, challenge_id: challengeId, message: '6-digit verification code sent to your registered admin email.' });
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err?.message || 'Failed to send confirmation code' });
   }
@@ -426,18 +427,26 @@ export function handleProfileUpdatePassword(req: Request, res: Response) {
     ensureOtpSessionTables();
     const user = (req as any).user;
     const uname = String(user?.username || 'gopichand');
-    const { challenge_id, code, new_password } = req.body || {};
+    const { challenge_id, code, new_password, new_username } = req.body || {};
     const newPass = String(new_password || '').trim();
+    const newUname = String(new_username || '').trim().toLowerCase();
     const row = db.prepare(`SELECT * FROM admin_otp_challenges WHERE id = ? AND verified = 0 AND purpose = 'password_change' AND username = ?`).get(String(challenge_id || ''), uname) as any;
     if (!row) return res.status(400).json({ success: false, error: 'Verification session expired.' });
     if (Math.floor(Date.now() / 1000) > Number(row.expires_at)) return res.status(400).json({ success: false, error: 'Code expired.' });
     if (row.code !== String(code || '').trim()) return res.status(401).json({ success: false, error: 'Invalid verification code.' });
-    if (newPass.length < 6) return res.status(400).json({ success: false, error: 'Password must be at least 6 characters.' });
+    if (!newPass && !newUname) return res.status(400).json({ success: false, error: 'Enter a new username or new password.' });
+    if (newPass && newPass.length < 6) return res.status(400).json({ success: false, error: 'Password must be at least 6 characters.' });
 
     db.prepare(`UPDATE admin_otp_challenges SET verified = 1 WHERE id = ?`).run(row.id);
-    db.prepare(`UPDATE admin_credentials SET password_hash = ?, updated_at = CURRENT_TIMESTAMP WHERE username = ?`).run(hashPassword(newPass), uname);
-    return res.json({ success: true, message: 'Password updated securely!' });
+    if (newPass) {
+      db.prepare(`UPDATE admin_credentials SET password_hash = ?, updated_at = CURRENT_TIMESTAMP WHERE username = ?`).run(hashPassword(newPass), uname);
+    }
+    if (newUname && newUname !== uname) {
+      db.prepare(`UPDATE admin_credentials SET username = ?, updated_at = CURRENT_TIMESTAMP WHERE username = ?`).run(newUname, uname);
+      db.prepare(`UPDATE admin_sessions SET username = ? WHERE username = ?`).run(newUname, uname);
+    }
+    return res.json({ success: true, username: newUname || uname, message: 'Credentials updated securely!' });
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err?.message || 'Password update failed' });
+    return res.status(500).json({ success: false, error: err?.message || 'Update failed' });
   }
 }

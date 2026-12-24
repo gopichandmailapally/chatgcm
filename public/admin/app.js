@@ -5118,54 +5118,73 @@ function openProfileSecurityModal() {
   }
   modal.style.display = 'flex';
   modal.innerHTML = `
-    <div style="background:#fff;border-radius:16px;max-width:460px;width:100%;padding:22px;">
+    <div style="background:#fff;border-radius:16px;max-width:480px;width:100%;padding:22px;box-shadow:0 20px 50px rgba(0,0,0,0.3);">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-        <h3 style="margin:0;"><i class="fas fa-user-shield" style="color:#2563eb;"></i> Profile &amp; Password Security</h3>
+        <h3 style="margin:0;"><i class="fas fa-user-shield" style="color:#2563eb;"></i> Profile, Username &amp; Password</h3>
         <button class="btn btn-sm btn-outline" onclick="document.getElementById('gcm-profile-modal').style.display='none'">Close</button>
       </div>
-      <div style="font-size:13px;background:#f8fafc;padding:10px 12px;border-radius:10px;margin-bottom:14px;">
-        <strong>Username:</strong> ${escapeHtml(user.username || 'gopichand')} &bull; <strong>Name:</strong> ${escapeHtml(user.displayName || 'Owner')}
+      <div style="font-size:13px;background:#f8fafc;border:1px solid #e2e8f0;padding:10px 12px;border-radius:10px;margin-bottom:14px;">
+        <strong>Current Username:</strong> <code id="prof-cur-uname">${escapeHtml(user.username || 'gopichand')}</code> &bull; <strong>Name:</strong> ${escapeHtml(user.displayName || 'Owner')}
       </div>
       <div style="display:grid;gap:10px;">
-        <label style="font-size:12px;font-weight:700;">1. Confirm Registered Email</label>
-        <div style="display:flex;gap:8px;">
-          <input id="prof-email" class="form-control" type="email" placeholder="Registered admin email">
-          <button class="btn btn-primary" onclick="requestProfileOtp()">Send Code</button>
-        </div>
-        <div id="prof-step2" style="display:none;gap:8px;">
-          <input id="prof-code" class="form-control" placeholder="6-digit Email OTP" maxlength="6">
-          <input id="prof-new-pass" class="form-control" type="password" placeholder="New Password (min 6 chars)">
-          <button class="btn btn-green" onclick="updateProfilePassword()">Confirm &amp; Update Password</button>
-        </div>
+        <button type="button" class="btn btn-primary" id="prof-send-otp-btn" onclick="requestProfileOtp()">
+          <i class="fas fa-envelope"></i> Send 6-Digit Email OTP to Registered Admin Email
+        </button>
+        <div id="prof-otp-status" style="display:none;font-size:12.5px;font-weight:600;color:#059669;background:#ecfdf5;padding:8px 10px;border-radius:8px;"></div>
+        <label style="font-size:12px;font-weight:700;margin:4px 0 0;">6-Digit Email OTP *</label>
+        <input id="prof-code" class="form-control" placeholder="Enter 6-digit code from email" maxlength="6" inputmode="numeric">
+        <label style="font-size:12px;font-weight:700;margin:4px 0 0;">New Username (optional — leave blank to keep current)</label>
+        <input id="prof-new-uname" class="form-control" placeholder="New username">
+        <label style="font-size:12px;font-weight:700;margin:4px 0 0;">New Password (min 6 chars, optional if only changing username)</label>
+        <input id="prof-new-pass" class="form-control" type="password" placeholder="Enter new password">
+        <button type="button" class="btn btn-green" onclick="updateProfilePassword()">
+          <i class="fas fa-check-circle"></i> Verify OTP &amp; Save Credentials
+        </button>
       </div>
     </div>
   `;
 }
+
 async function requestProfileOtp() {
-  const email = document.getElementById('prof-email')?.value.trim();
-  const token = localStorage.getItem('gcm_admin_token') || '';
-  const res = await fetch('/api/admin/profile/request-otp', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-    body: JSON.stringify({ email })
-  });
-  const d = await res.json();
-  if (!d.success) return alert(d.error || 'Failed to verify email');
-  _profileOtpChallenge = d.challenge_id;
-  document.getElementById('prof-step2').style.display = 'grid';
-  alert('Verification code sent to your email.');
+  const btn = document.getElementById('prof-send-otp-btn');
+  const st = document.getElementById('prof-otp-status');
+  if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sending OTP...'; }
+  try {
+    const token = localStorage.getItem('gcm_admin_token') || '';
+    const res = await fetch('/api/admin/profile/request-otp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+      body: '{}'
+    });
+    const d = await res.json();
+    if (!d.success) return alert(d.error || 'Failed to send OTP');
+    _profileOtpChallenge = d.challenge_id;
+    if (st) {
+      st.style.display = 'block';
+      st.textContent = d.message || '6-digit OTP sent to your registered admin email!';
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-envelope"></i> Resend 6-Digit Email OTP'; }
+  }
 }
+
 async function updateProfilePassword() {
+  if (!_profileOtpChallenge) return alert('Please click Send 6-Digit Email OTP first.');
   const code = document.getElementById('prof-code')?.value.trim();
+  const new_username = document.getElementById('prof-new-uname')?.value.trim();
   const new_password = document.getElementById('prof-new-pass')?.value.trim();
+  if (!code || code.length !== 6) return alert('Enter the 6-digit OTP from your email.');
   const token = localStorage.getItem('gcm_admin_token') || '';
   const res = await fetch('/api/admin/profile/update-password', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-    body: JSON.stringify({ challenge_id: _profileOtpChallenge, code, new_password })
+    body: JSON.stringify({ challenge_id: _profileOtpChallenge, code, new_username, new_password })
   });
   const d = await res.json();
   if (!d.success) return alert(d.error || 'Update failed');
-  alert(d.message || 'Password updated!');
+  const user = JSON.parse(localStorage.getItem('gcm_admin_user') || '{}');
+  user.username = d.username || user.username;
+  localStorage.setItem('gcm_admin_user', JSON.stringify(user));
+  alert(d.message || 'Credentials updated successfully!');
   document.getElementById('gcm-profile-modal').style.display = 'none';
 }
