@@ -3441,33 +3441,37 @@ h1, h2, h3, h4, h5, strong, b, th, .top-bar h1, .nav-item, .btn, .wa-thread-name
 }
 
 
-/* ── Siri / Gemini Rotating Cyan-Blue-Purple Aura & Progressive Splash (v47) ── */
+/* ── Soft Gemini / Siri AI Nebula Clouds Glow (No Spinning Rectangles!) (v58) ── */
 @keyframes gcm-siri-spin {
   0% { transform: rotate(0deg); }
   100% { transform: rotate(360deg); }
 }
-@keyframes gcm-siri-glow {
-  0%, 100% { box-shadow: 0 0 14px rgba(0, 229, 255, 0.45), 0 0 28px rgba(124, 58, 237, 0.35); }
-  50% { box-shadow: 0 0 24px rgba(0, 229, 255, 0.75), 0 0 42px rgba(217, 70, 239, 0.55); }
+@keyframes gcm-cloud-breathe {
+  0% {
+    background-position: 0% 50%, 100% 50%, 50% 0%;
+    box-shadow: 0 0 18px rgba(0, 229, 255, 0.30), 0 0 36px rgba(124, 58, 237, 0.22);
+  }
+  50% {
+    background-position: 100% 50%, 0% 50%, 50% 100%;
+    box-shadow: 0 0 28px rgba(37, 99, 235, 0.48), 0 0 52px rgba(217, 70, 239, 0.34);
+  }
+  100% {
+    background-position: 0% 50%, 100% 50%, 50% 0%;
+    box-shadow: 0 0 18px rgba(0, 229, 255, 0.30), 0 0 36px rgba(124, 58, 237, 0.22);
+  }
 }
 .gcm-siri-active {
   position: relative;
-  z-index: 1;
-  animation: gcm-siri-glow 1.8s ease-in-out infinite !important;
+  overflow: hidden !important;
+  border-color: rgba(56, 189, 248, 0.75) !important;
+  animation: gcm-cloud-breathe 3.6s ease-in-out infinite !important;
 }
-.gcm-siri-active::before {
-  content: "";
-  position: absolute;
-  inset: -3px;
-  border-radius: inherit;
-  padding: 3px;
-  background: conic-gradient(from 0deg, #00e5ff, #2563eb, #7c3aed, #d946ef, #00e5ff);
-  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  animation: gcm-siri-spin 2.2s linear infinite;
-  pointer-events: none;
-  z-index: -1;
+#coach-chat-messages.gcm-siri-active {
+  background-image:
+    radial-gradient(circle at 20% 25%, rgba(0, 229, 255, 0.16), transparent 55%),
+    radial-gradient(circle at 80% 75%, rgba(124, 58, 237, 0.16), transparent 55%),
+    radial-gradient(circle at 50% 50%, rgba(37, 99, 235, 0.12), transparent 65%) !important;
+  background-size: 160% 160%, 160% 160%, 140% 140% !important;
 }
 
 #gcm-splash-overlay {
