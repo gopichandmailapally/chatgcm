@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate" />
   <link rel="icon" type="image/png" href="/admin/assets/brand-icon.png" />
-  <title>ChatGCM — Secure AI Command Login</title>
+  <title>ChatGCM — Sign In</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif; }
     body {
       min-height: 100vh;
-      background: #040816;
+      background: #030712;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -19,87 +19,62 @@
       position: relative;
       padding: 20px;
     }
-    /* Animated Gemini/Siri AI Nebula Clouds Background */
     .ai-clouds {
       position: fixed;
-      inset: -25%;
+      inset: -30%;
       z-index: 0;
       pointer-events: none;
-      filter: blur(75px);
-      opacity: 0.78;
+      filter: blur(85px);
+      opacity: 0.85;
     }
     .cloud {
       position: absolute;
       border-radius: 50%;
-      animation: cloudOrbit 18s ease-in-out infinite alternate;
+      animation: cloudOrbit 16s ease-in-out infinite alternate;
     }
-    .c1 { width: 55vw; height: 55vw; top: -10%; left: -10%; background: radial-gradient(circle, rgba(0,229,255,0.65), transparent 70%); animation-duration: 16s; }
-    .c2 { width: 52vw; height: 52vw; bottom: -12%; right: -8%; background: radial-gradient(circle, rgba(124,58,237,0.7), transparent 70%); animation-duration: 21s; animation-delay: -5s; }
-    .c3 { width: 46vw; height: 46vw; top: 20%; right: 15%; background: radial-gradient(circle, rgba(37,99,235,0.65), transparent 70%); animation-duration: 19s; animation-delay: -9s; }
-    .c4 { width: 40vw; height: 40vw; bottom: 12%; left: 18%; background: radial-gradient(circle, rgba(217,70,239,0.5), transparent 70%); animation-duration: 23s; animation-delay: -3s; }
+    .c1 { width: 58vw; height: 58vw; top: -14%; left: -12%; background: radial-gradient(circle, rgba(0,229,255,0.72), transparent 68%); animation-duration: 14s; }
+    .c2 { width: 54vw; height: 54vw; bottom: -14%; right: -10%; background: radial-gradient(circle, rgba(124,58,237,0.75), transparent 68%); animation-duration: 19s; animation-delay: -4s; }
+    .c3 { width: 48vw; height: 48vw; top: 18%; right: 12%; background: radial-gradient(circle, rgba(37,99,235,0.72), transparent 68%); animation-duration: 17s; animation-delay: -8s; }
+    .c4 { width: 42vw; height: 42vw; bottom: 10%; left: 16%; background: radial-gradient(circle, rgba(217,70,239,0.55), transparent 68%); animation-duration: 22s; animation-delay: -2s; }
     @keyframes cloudOrbit {
       0%   { transform: translate(0px, 0px) scale(1) rotate(0deg); }
-      50%  { transform: translate(70px, -50px) scale(1.14) rotate(120deg); }
-      100% { transform: translate(-50px, 60px) scale(0.95) rotate(240deg); }
+      50%  { transform: translate(85px, -55px) scale(1.16) rotate(120deg); }
+      100% { transform: translate(-55px, 70px) scale(0.94) rotate(240deg); }
     }
-
     .login-shell {
       position: relative;
       z-index: 2;
       width: 100%;
-      max-width: 440px;
-      border-radius: 26px;
-      padding: 3px;
+      max-width: 430px;
+      border-radius: 28px;
+      padding: 2.5px;
       background: conic-gradient(from 0deg, #00e5ff, #2563eb, #7c3aed, #d946ef, #00e5ff);
-      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65), 0 0 40px rgba(0, 229, 255, 0.25);
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.72), 0 0 48px rgba(0, 229, 255, 0.25);
     }
     .login-card {
-      background: rgba(255, 255, 255, 0.96);
-      backdrop-filter: blur(24px);
-      border-radius: 23px;
-      padding: 32px 28px 28px;
+      background: rgba(255, 255, 255, 0.97);
+      backdrop-filter: blur(28px);
+      border-radius: 25.5px;
+      padding: 36px 30px 30px;
       color: #0f172a;
     }
-    .logo-wrap {
-      display: flex;
-      justify-content: center;
-      margin-bottom: 18px;
-    }
-    .logo-wrap img {
-      width: 100%;
-      max-width: 260px;
-      height: auto;
-      object-fit: contain;
-    }
-    .sec-pill {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 7px;
-      font-size: 12px;
-      font-weight: 700;
-      color: #1e40af;
-      background: #eff6ff;
-      border: 1px solid #bfdbfe;
-      border-radius: 999px;
-      padding: 6px 14px;
-      margin-bottom: 20px;
-    }
+    .logo-wrap { display: flex; justify-content: center; margin-bottom: 24px; }
+    .logo-wrap img { width: 100%; max-width: 255px; height: auto; object-fit: contain; }
     label { display: block; font-size: 12.5px; font-weight: 700; color: #334155; margin-bottom: 6px; }
     .inp {
       width: 100%;
-      padding: 12px 14px;
+      padding: 12.5px 14px;
       border: 1.5px solid #cbd5e1;
       border-radius: 12px;
       font-size: 14.5px;
       outline: none;
-      margin-bottom: 14px;
+      margin-bottom: 15px;
       transition: border-color 0.2s, box-shadow 0.2s;
     }
     .inp:focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15); }
     .btn-primary {
       width: 100%;
-      padding: 13px;
+      padding: 13.5px;
       border: none;
       border-radius: 12px;
       font-size: 15px;
@@ -107,28 +82,22 @@
       color: #fff;
       cursor: pointer;
       background: linear-gradient(90deg, #0284c7, #2563eb, #7c3aed);
-      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.35);
+      box-shadow: 0 10px 24px rgba(37, 99, 235, 0.35);
       transition: transform 0.15s, opacity 0.15s;
     }
     .btn-primary:hover { transform: translateY(-1px); }
     .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
-    .err-box {
+    .err-box, .ok-box {
       display: none;
-      background: #fef2f2;
-      border: 1px solid #fecaca;
-      color: #b91c1c;
       padding: 10px 12px;
       border-radius: 10px;
       font-size: 13px;
       font-weight: 600;
       margin-bottom: 14px;
     }
-    .otp-row {
-      display: grid;
-      grid-template-columns: repeat(6, 1fr);
-      gap: 8px;
-      margin: 14px 0 16px;
-    }
+    .err-box { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; }
+    .ok-box { background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; }
+    .otp-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin: 14px 0 16px; }
     .otp-box {
       width: 100%;
       height: 50px;
@@ -141,13 +110,6 @@
       color: #0f172a;
     }
     .otp-box:focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16); }
-    .meta-note {
-      text-align: center;
-      font-size: 12px;
-      color: #64748b;
-      margin-top: 14px;
-      line-height: 1.5;
-    }
     .link-btn {
       background: none;
       border: none;
@@ -155,8 +117,9 @@
       font-weight: 700;
       font-size: 13px;
       cursor: pointer;
-      margin-top: 10px;
+      margin-top: 12px;
     }
+    .row-between { display: flex; justify-content: space-between; align-items: center; }
   </style>
 </head>
 <body>
@@ -170,31 +133,28 @@
   <div class="login-shell">
     <div class="login-card">
       <div class="logo-wrap">
-        <img src="/admin/assets/brand-logo.png" alt="ChatGCM AI Company Management" />
-      </div>
-
-      <div class="sec-pill">
-        <i class="fas fa-shield-halved"></i>
-        <span>Email OTP Protected &bull; 2-Hour Web Session</span>
+        <img src="/admin/assets/brand-logo.png" alt="ChatGCM" />
       </div>
 
       <div id="err-box" class="err-box"></div>
+      <div id="ok-box" class="ok-box"></div>
 
-      <!-- Step 1: Credentials -->
+      <!-- View 1: Sign In -->
       <form id="step1-form">
-        <label for="username">Username or Access Key</label>
-        <input id="username" class="inp" type="text" placeholder="Enter username (e.g. gopichand)" autocomplete="username" required />
+        <label for="username">Username</label>
+        <input id="username" class="inp" type="text" placeholder="Enter your username" autocomplete="username" required />
         <label for="password">Password</label>
-        <input id="password" class="inp" type="password" placeholder="Enter password" autocomplete="current-password" required />
-        <button id="step1-btn" class="btn-primary" type="submit">
-          <i class="fas fa-envelope-open-text"></i> Verify &amp; Send Email OTP
-        </button>
+        <input id="password" class="inp" type="password" placeholder="Enter your password" autocomplete="current-password" required />
+        <button id="step1-btn" class="btn-primary" type="submit">Sign In</button>
+        <div style="text-align:center;">
+          <button type="button" class="link-btn" onclick="openForgotView()">Forgot Username or Password?</button>
+        </div>
       </form>
 
-      <!-- Step 2: 6-Digit Email OTP -->
+      <!-- View 2: Verification Code -->
       <form id="step2-form" style="display:none;">
         <div style="text-align:center; font-size:13.5px; color:#334155; font-weight:600;">
-          Enter 6-digit OTP sent to <strong id="masked-email" style="color:#2563eb;">your email</strong>
+          Enter the 6-digit verification code sent to your registered email
         </div>
         <div class="otp-row" id="otp-boxes">
           <input class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]" required />
@@ -205,26 +165,46 @@
           <input class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]" required />
         </div>
         <div style="text-align:center; font-size:12.5px; color:#475569; margin-bottom:14px;">
-          OTP expires in <strong id="otp-timer" style="color:#dc2626;">10:00</strong>
+          Code expires in <strong id="otp-timer" style="color:#dc2626;">10:00</strong>
         </div>
-        <button id="step2-btn" class="btn-primary" type="submit">
-          <i class="fas fa-lock-open"></i> Confirm OTP &amp; Enter Command Center
-        </button>
-        <div style="display:flex; justify-content:space-between; align-items:center;">
-          <button type="button" class="link-btn" onclick="resetToStep1()">&larr; Back</button>
-          <button type="button" class="link-btn" id="resend-btn" onclick="resendOtp()">Resend OTP</button>
+        <button id="step2-btn" class="btn-primary" type="submit">Continue</button>
+        <div class="row-between">
+          <button type="button" class="link-btn" onclick="showView('step1-form')">&larr; Back</button>
+          <button type="button" class="link-btn" onclick="resendOtp()">Resend Code</button>
         </div>
       </form>
 
-      <div class="meta-note">
-        Web browser sessions automatically sign out every <strong>2 hours</strong>.<br>
-        All active devices are tracked for security.
-      </div>
+      <!-- View 3: Forgot Username / Password (Email Confirmation) -->
+      <form id="forgot-email-form" style="display:none;">
+        <div style="font-size:14px; font-weight:700; color:#0f172a; margin-bottom:12px;">Account Recovery</div>
+        <label for="rec-email">Registered Administrator Email</label>
+        <input id="rec-email" class="inp" type="email" placeholder="Confirm your registered email" required />
+        <button id="forgot-req-btn" class="btn-primary" type="submit">Send Recovery Code</button>
+        <div style="text-align:center;">
+          <button type="button" class="link-btn" onclick="showView('step1-form')">&larr; Back to Sign In</button>
+        </div>
+      </form>
+
+      <!-- View 4: Reset Password + Reveal Username -->
+      <form id="forgot-reset-form" style="display:none;">
+        <div style="font-size:13.5px; color:#334155; font-weight:600; margin-bottom:12px;">
+          Enter the 6-digit recovery code sent to your email and choose a new password.
+        </div>
+        <label for="rec-code">6-Digit Recovery Code</label>
+        <input id="rec-code" class="inp" type="text" maxlength="6" inputmode="numeric" placeholder="6-digit code" required />
+        <label for="rec-new-pass">New Password</label>
+        <input id="rec-new-pass" class="inp" type="password" minlength="6" placeholder="Minimum 6 characters" required />
+        <button id="forgot-reset-btn" class="btn-primary" type="submit">Update Password</button>
+        <div style="text-align:center;">
+          <button type="button" class="link-btn" onclick="showView('step1-form')">&larr; Back to Sign In</button>
+        </div>
+      </form>
     </div>
   </div>
 
   <script>
     let challengeId = "";
+    let resetChallengeId = "";
     let timerInterval = null;
     const boxes = Array.from(document.querySelectorAll(".otp-box"));
 
@@ -232,8 +212,25 @@
       const b = document.getElementById("err-box");
       b.textContent = msg;
       b.style.display = msg ? "block" : "none";
+      if (msg) document.getElementById("ok-box").style.display = "none";
     }
-
+    function showOk(msg) {
+      const b = document.getElementById("ok-box");
+      b.textContent = msg;
+      b.style.display = msg ? "block" : "none";
+      if (msg) document.getElementById("err-box").style.display = "none";
+    }
+    function showView(id) {
+      clearInterval(timerInterval);
+      ["step1-form", "step2-form", "forgot-email-form", "forgot-reset-form"].forEach(v => {
+        document.getElementById(v).style.display = v === id ? "block" : "none";
+      });
+      showErr("");
+    }
+    function openForgotView() {
+      showOk("");
+      showView("forgot-email-form");
+    }
     function getDeviceId() {
       let id = localStorage.getItem("gcm_web_device_id");
       if (!id) {
@@ -242,21 +239,14 @@
       }
       return id;
     }
-
     function startCountdown(secs) {
       clearInterval(timerInterval);
       let rem = secs || 600;
       const el = document.getElementById("otp-timer");
       timerInterval = setInterval(() => {
         rem--;
-        if (rem <= 0) {
-          clearInterval(timerInterval);
-          el.textContent = "Expired";
-          return;
-        }
-        const m = String(Math.floor(rem / 60)).padStart(2, "0");
-        const s = String(rem % 60).padStart(2, "0");
-        el.textContent = m + ":" + s;
+        if (rem <= 0) { clearInterval(timerInterval); el.textContent = "Expired"; return; }
+        el.textContent = String(Math.floor(rem / 60)).padStart(2, "0") + ":" + String(rem % 60).padStart(2, "0");
       }, 1000);
     }
 
@@ -270,27 +260,15 @@
       });
       box.addEventListener("paste", (e) => {
         const txt = (e.clipboardData.getData("text") || "").replace(/\D/g, "").slice(0, 6);
-        if (txt.length === 6) {
-          e.preventDefault();
-          boxes.forEach((b, i) => { b.value = txt[i] || ""; });
-          boxes[5].focus();
-        }
+        if (txt.length === 6) { e.preventDefault(); boxes.forEach((b, i) => { b.value = txt[i] || ""; }); boxes[5].focus(); }
       });
     });
-
-    function resetToStep1() {
-      clearInterval(timerInterval);
-      document.getElementById("step2-form").style.display = "none";
-      document.getElementById("step1-form").style.display = "block";
-      showErr("");
-    }
 
     document.getElementById("step1-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       showErr("");
       const btn = document.getElementById("step1-btn");
-      btn.disabled = true;
-      btn.innerHTML = "<i class=fas fa-spinner fa-spin></i> Sending Email OTP...";
+      btn.disabled = true; btn.textContent = "Signing in...";
       try {
         const res = await fetch("/api/admin/login", {
           method: "POST",
@@ -304,35 +282,24 @@
           })
         });
         const d = await res.json();
-        if (!d.success) {
-          showErr(d.error || "Login failed");
-          return;
-        }
+        if (!d.success) return showErr(d.error || "Sign in failed");
         if (d.otp_required) {
           challengeId = d.challenge_id;
-          document.getElementById("masked-email").textContent = d.masked_email || "admin email";
-          document.getElementById("step1-form").style.display = "none";
-          document.getElementById("step2-form").style.display = "block";
+          showView("step2-form");
           boxes.forEach(b => b.value = "");
           boxes[0].focus();
           startCountdown(d.expires_in_seconds || 600);
         }
-      } catch (err) {
-        showErr("Network error while contacting server.");
-      } finally {
-        btn.disabled = false;
-        btn.innerHTML = "<i class=fas fa-envelope-open-text></i> Verify &amp; Send Email OTP";
-      }
+      } catch { showErr("Network error."); }
+      finally { btn.disabled = false; btn.textContent = "Sign In"; }
     });
 
     document.getElementById("step2-form").addEventListener("submit", async (e) => {
       e.preventDefault();
-      showErr("");
       const code = boxes.map(b => b.value).join("");
-      if (code.length !== 6) return showErr("Please enter all 6 digits of the OTP.");
+      if (code.length !== 6) return showErr("Enter all 6 digits.");
       const btn = document.getElementById("step2-btn");
-      btn.disabled = true;
-      btn.innerHTML = "<i class=fas fa-spinner fa-spin></i> Verifying OTP...";
+      btn.disabled = true; btn.textContent = "Verifying...";
       try {
         const res = await fetch("/api/admin/verify-otp", {
           method: "POST",
@@ -346,37 +313,66 @@
           })
         });
         const d = await res.json();
-        if (!d.success) {
-          showErr(d.error || "Invalid OTP");
-          return;
-        }
+        if (!d.success) return showErr(d.error || "Invalid code");
         localStorage.setItem("gcm_admin_token", d.token);
         localStorage.setItem("gcm_admin_user", JSON.stringify(d.user || {}));
         localStorage.setItem("gcm_admin_expires_at", String(d.expires_at || (Math.floor(Date.now() / 1000) + 7200)));
         window.location.href = "/admin/";
-      } catch (err) {
-        showErr("Network error verifying OTP.");
-      } finally {
-        btn.disabled = false;
-        btn.innerHTML = "<i class=fas fa-lock-open></i> Confirm OTP &amp; Enter Command Center";
-      }
+      } catch { showErr("Network error."); }
+      finally { btn.disabled = false; btn.textContent = "Continue"; }
+    });
+
+    document.getElementById("forgot-email-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("forgot-req-btn");
+      btn.disabled = true; btn.textContent = "Checking...";
+      try {
+        const res = await fetch("/api/admin/forgot-request", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: document.getElementById("rec-email").value.trim() })
+        });
+        const d = await res.json();
+        if (!d.success) return showErr(d.error || "Unable to verify email");
+        resetChallengeId = d.challenge_id;
+        showView("forgot-reset-form");
+      } catch { showErr("Network error."); }
+      finally { btn.disabled = false; btn.textContent = "Send Recovery Code"; }
+    });
+
+    document.getElementById("forgot-reset-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("forgot-reset-btn");
+      btn.disabled = true; btn.textContent = "Updating...";
+      try {
+        const res = await fetch("/api/admin/forgot-reset", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            challenge_id: resetChallengeId,
+            code: document.getElementById("rec-code").value.trim(),
+            new_password: document.getElementById("rec-new-pass").value.trim()
+          })
+        });
+        const d = await res.json();
+        if (!d.success) return showErr(d.error || "Reset failed");
+        showView("step1-form");
+        document.getElementById("username").value = d.username || "";
+        showOk(`Password updated! Your username is "${d.username}". Please sign in.`);
+      } catch { showErr("Network error."); }
+      finally { btn.disabled = false; btn.textContent = "Update Password"; }
     });
 
     async function resendOtp() {
       if (!challengeId) return;
-      showErr("");
       const res = await fetch("/api/admin/resend-otp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ challenge_id: challengeId })
       });
       const d = await res.json();
-      if (d.success) {
-        startCountdown(d.expires_in_seconds || 600);
-        alert("A new 6-digit OTP has been sent to " + (d.masked_email || "your email"));
-      } else {
-        showErr(d.error || "Failed to resend OTP");
-      }
+      if (d.success) { startCountdown(d.expires_in_seconds || 600); showOk("A new code has been sent."); }
+      else showErr(d.error || "Failed to resend.");
     }
   </script>
 </body>

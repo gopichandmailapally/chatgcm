@@ -10,7 +10,7 @@ import { calculatorRouter } from './api/calculator-routes.js';
 import { adminRouter } from './api/admin-routes.js';
 import crypto from 'node:crypto';
 import { db } from './db/database.js';
-import { handleAdminLoginWithOtp, handleVerifyOtp, handleResendOtp, ensureOtpSessionTables } from './api/auth-otp-service.js';
+import { handleAdminLoginWithOtp, handleVerifyOtp, handleResendOtp, handleForgotRequest, handleForgotReset, handleProfileRequestOtp, handleProfileUpdatePassword, ensureOtpSessionTables } from './api/auth-otp-service.js';
 import { gcmAiRouter } from './api/gcm-ai-routes.js';
 import { whatsappRouter } from './api/whatsapp-routes.js';
 import { startFollowUpScheduler } from './cron/follow-up-engine.js';
@@ -83,6 +83,10 @@ app.use('/api/calc', calculatorRouter);
 app.post('/api/admin/login', handleAdminLoginWithOtp);
 app.post('/api/admin/verify-otp', handleVerifyOtp);
 app.post('/api/admin/resend-otp', handleResendOtp);
+app.post('/api/admin/forgot-request', handleForgotRequest);
+app.post('/api/admin/forgot-reset', handleForgotReset);
+app.post('/api/admin/profile/request-otp', requireAuth, handleProfileRequestOtp);
+app.post('/api/admin/profile/update-password', requireAuth, handleProfileUpdatePassword);
 
 app.post('/api/admin/logout', (req, res) => {
   try {

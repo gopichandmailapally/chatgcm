@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#4f46e5">
-  <link rel="stylesheet" href="styles.css?v=20261224_v51">
+  <link rel="stylesheet" href="styles.css?v=20261224_v52">
   <script>
     // Critical Security Gate: Deny unauthenticated access to internal command center
     (function() {
@@ -139,6 +139,12 @@
               <span class="sse-pulse-dot"></span>
               <span id="sse-status-text">Live Sync Connected</span>
             </span>
+            <button class="btn btn-xs btn-outline" onclick="openProfileSecurityModal()" style="color:#60a5fa; border-color:rgba(96,165,250,0.35); padding:2px 8px; font-size:11px; margin-left:6px;" title="Profile &amp; Password Security">
+              <i class="fas fa-user-shield"></i> Profile
+            </button>
+            <button class="btn btn-xs btn-outline" onclick="openLoggedDevicesModal()" style="color:#34d399; border-color:rgba(52,211,153,0.35); padding:2px 8px; font-size:11px; margin-left:4px;" title="Logged-in Devices">
+              <i class="fas fa-laptop-code"></i> Devices
+            </button>
             <button class="btn btn-xs btn-outline" onclick="adminSignOut()" style="color:#f87171; border-color:rgba(239,68,68,0.35); padding:2px 8px; font-size:11px; margin-left:6px;" title="Secure Sign Out">
               <i class="fas fa-sign-out-alt"></i> Sign Out
             </button>
@@ -2129,7 +2135,7 @@
     }
   </script>
 
-  <script src="app.js?v=20261224_v51"></script>
+  <script src="app.js?v=20261224_v52"></script>
   <!-- Modal: Add / Edit Product in Catalog -->
   <div id="modal-catalog-item" class="modal-overlay hidden">
     <div class="modal-container" style="max-width:540px;">

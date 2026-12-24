@@ -5105,3 +5105,67 @@ async function sendTestApprovalNotification() {
     alert(d.error || 'Failed to send test approval');
   }
 }
+
+let _profileOtpChallenge = '';
+function openProfileSecurityModal() {
+  const user = JSON.parse(localStorage.getItem('gcm_admin_user') || '{}');
+  let modal = document.getElementById('gcm-profile-modal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'gcm-profile-modal';
+    modal.style.cssText = 'position:fixed;inset:0;z-index:99998;background:rgba(15,23,42,0.65);display:flex;align-items:center;justify-content:center;padding:16px;';
+    document.body.appendChild(modal);
+  }
+  modal.style.display = 'flex';
+  modal.innerHTML = `
+    <div style="background:#fff;border-radius:16px;max-width:460px;width:100%;padding:22px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <h3 style="margin:0;"><i class="fas fa-user-shield" style="color:#2563eb;"></i> Profile &amp; Password Security</h3>
+        <button class="btn btn-sm btn-outline" onclick="document.getElementById('gcm-profile-modal').style.display='none'">Close</button>
+      </div>
+      <div style="font-size:13px;background:#f8fafc;padding:10px 12px;border-radius:10px;margin-bottom:14px;">
+        <strong>Username:</strong> ${escapeHtml(user.username || 'gopichand')} &bull; <strong>Name:</strong> ${escapeHtml(user.displayName || 'Owner')}
+      </div>
+      <div style="display:grid;gap:10px;">
+        <label style="font-size:12px;font-weight:700;">1. Confirm Registered Email</label>
+        <div style="display:flex;gap:8px;">
+          <input id="prof-email" class="form-control" type="email" placeholder="Registered admin email">
+          <button class="btn btn-primary" onclick="requestProfileOtp()">Send Code</button>
+        </div>
+        <div id="prof-step2" style="display:none;gap:8px;">
+          <input id="prof-code" class="form-control" placeholder="6-digit Email OTP" maxlength="6">
+          <input id="prof-new-pass" class="form-control" type="password" placeholder="New Password (min 6 chars)">
+          <button class="btn btn-green" onclick="updateProfilePassword()">Confirm &amp; Update Password</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+async function requestProfileOtp() {
+  const email = document.getElementById('prof-email')?.value.trim();
+  const token = localStorage.getItem('gcm_admin_token') || '';
+  const res = await fetch('/api/admin/profile/request-otp', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+    body: JSON.stringify({ email })
+  });
+  const d = await res.json();
+  if (!d.success) return alert(d.error || 'Failed to verify email');
+  _profileOtpChallenge = d.challenge_id;
+  document.getElementById('prof-step2').style.display = 'grid';
+  alert('Verification code sent to your email.');
+}
+async function updateProfilePassword() {
+  const code = document.getElementById('prof-code')?.value.trim();
+  const new_password = document.getElementById('prof-new-pass')?.value.trim();
+  const token = localStorage.getItem('gcm_admin_token') || '';
+  const res = await fetch('/api/admin/profile/update-password', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+    body: JSON.stringify({ challenge_id: _profileOtpChallenge, code, new_password })
+  });
+  const d = await res.json();
+  if (!d.success) return alert(d.error || 'Update failed');
+  alert(d.message || 'Password updated!');
+  document.getElementById('gcm-profile-modal').style.display = 'none';
+}
