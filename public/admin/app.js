@@ -4971,3 +4971,27 @@ document.addEventListener('DOMContentLoaded', () => {
     if (typeof loadAiDoubtsQueue === 'function') loadAiDoubtsQueue();
   }, 1200);
 });
+
+
+// ── Progressive Splash & Siri/Gemini Active Aura Controller (v47) ────────
+(function initSplashAndSiriAura() {
+  const fill = document.getElementById('gcm-splash-fill');
+  const status = document.getElementById('gcm-splash-status');
+  const overlay = document.getElementById('gcm-splash-overlay');
+  if (overlay && fill) {
+    setTimeout(() => { fill.style.width = '48%'; if (status) status.textContent = 'Connecting GCM AI Brain & Voice Engine...'; }, 220);
+    setTimeout(() => { fill.style.width = '85%'; if (status) status.textContent = 'Syncing 24 AI agents & rules...'; }, 650);
+    setTimeout(() => { fill.style.width = '100%'; if (status) status.textContent = 'Enterprise AI ready'; }, 1050);
+    setTimeout(() => { overlay.classList.add('hidden'); }, 1400);
+  }
+  setInterval(() => {
+    const dictBtn = document.getElementById('coach-dictate-btn');
+    const playBtn = document.getElementById('coach-play-pause-btn');
+    const chatBox = document.getElementById('coach-chat-messages');
+    const isRec = typeof _coachDictating !== 'undefined' && _coachDictating;
+    const isPlay = typeof _coachAudio !== 'undefined' && _coachAudio && !_coachAudio.paused;
+    if (dictBtn) dictBtn.classList.toggle('gcm-siri-active', Boolean(isRec));
+    if (playBtn) playBtn.classList.toggle('gcm-siri-active', Boolean(isPlay));
+    if (chatBox) chatBox.classList.toggle('gcm-siri-active', Boolean(isRec || isPlay));
+  }, 350);
+})();
