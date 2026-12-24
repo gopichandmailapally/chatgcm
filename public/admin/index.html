@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#4f46e5">
-  <link rel="stylesheet" href="styles.css?v=20261224_v52">
+  <link rel="stylesheet" href="styles.css?v=20261224_v54">
   <script>
     // Critical Security Gate: Deny unauthenticated access to internal command center
     (function() {
@@ -60,7 +60,11 @@
         <div class="nav-section-title">AI TRAINING & TESTING</div>
         <button class="nav-item active" data-tab="gcm-ai-studio">
           <i class="fas fa-microphone-lines" style="color:#f43f5e;"></i> GCM-AI Voice & Plan
-          <span id="sidebar-doubts-badge" style="display:none; background:#ef4444; color:#fff; border-radius:999px; padding:1px 6px; font-size:10.5px; font-weight:700; margin-right:4px;">0</span><span class="badge badge-green" id="gcm-ai-gate-badge">SAFE</span>
+          <span class="badge badge-green" id="gcm-ai-gate-badge">SAFE</span>
+        </button>
+        <button class="nav-item" id="sidebar-doubts-nav" onclick="document.querySelector('[data-tab=gcm-ai-studio]')?.click(); setTimeout(()=>{ switchGcmAiSubtab('doubts', document.getElementById('ai-doubts-tab-btn')); loadAiDoubtsQueue(); }, 100);">
+          <i class="fas fa-circle-question" style="color:#f59e0b;"></i> AI Doubts
+          <span id="sidebar-doubts-badge" style="display:none; background:#ef4444; color:#fff; border-radius:999px; padding:1px 7px; font-size:10.5px; font-weight:700;">0</span>
         </button>
                 <button class="nav-item" onclick="document.querySelector('[data-tab=gcm-ai-studio]')?.click(); setTimeout(()=>{ switchGcmAiSubtab('lessons'); document.getElementById('coach-saved-topics-archive')?.scrollIntoView({behavior:'smooth'}); }, 150);">
           <i class="fas fa-folder-open" style="color:#4f46e5;"></i> Saved Trainings
@@ -103,7 +107,7 @@
           <div class="badge-text">
             <strong>PRIVATE SYSTEM</strong>
             <span>Internal Operations Console</span>
-            <small>GCM Enterprises • Valid till 01/01/2027</small>
+            <small>GCM Enterprises • Internal System</small>
           </div>
         </div>
         <div class="cloud-status-card">
@@ -127,7 +131,7 @@
             <span class="free-divider">•</span>
             <span class="internal-scope"><i class="fas fa-lock"></i> Confidential • Authorized Internal Access Only</span>
             <span class="free-divider">•</span>
-            <span class="internal-expiry">Internal Console Active: <strong>01/01/2027</strong></span>
+            
             <span class="free-divider">•</span>
             <span class="free-settlement"><i class="fas fa-building-columns"></i> Direct Corporate Settlement (ICICI & SBI)</span>
           </div>
@@ -2135,7 +2139,7 @@
     }
   </script>
 
-  <script src="app.js?v=20261224_v52"></script>
+  <script src="app.js?v=20261224_v54"></script>
   <!-- Modal: Add / Edit Product in Catalog -->
   <div id="modal-catalog-item" class="modal-overlay hidden">
     <div class="modal-container" style="max-width:540px;">

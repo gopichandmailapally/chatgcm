@@ -4771,7 +4771,7 @@ async function loadAiDoubtsQueue() {
     if (badge) badge.textContent = String(counts.pending || 0);
     const sbBadge = document.getElementById('sidebar-doubts-badge');
     if (sbBadge) {
-      sbBadge.textContent = `${counts.pending || 0} Doubts`;
+      sbBadge.textContent = String(counts.pending || 0);
       sbBadge.style.display = (counts.pending || 0) > 0 ? 'inline-block' : 'none';
     }
 

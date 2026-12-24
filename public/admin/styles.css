@@ -78,7 +78,7 @@
   --shadow-drawer: -10px 0 30px rgba(0, 0, 0, 0.6);
 
   /* Layout Constants */
-  --sidebar-width: 250px;
+  --sidebar-width: 280px;
   --header-strip-height: 34px;
   --topbar-height: 64px;
 }
@@ -243,6 +243,7 @@ a:hover {
 }
 
 .nav-item {
+  white-space: nowrap;
   display: flex;
   align-items: center;
   gap: 10px;
