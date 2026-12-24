@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#4f46e5">
-  <link rel="stylesheet" href="styles.css?v=20261224_v49">
+  <link rel="stylesheet" href="styles.css?v=20261224_v50">
   <script>
     // Critical Security Gate: Deny unauthenticated access to internal command center
     (function() {
@@ -765,6 +765,31 @@
              TAB 7: OWNER APPROVALS
              ==================================================================== -->
         <div id="tab-approvals" class="tab-panel">
+          <div class="card" style="margin-bottom:16px; border-left:4px solid #2563eb; background:#f8fafc;">
+            <div class="card-header" style="padding:14px 18px 8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+              <h3 style="margin:0; font-size:15px;"><i class="fas fa-sitemap" style="color:#2563eb;"></i> When Does AI Ask Owner Approval? (4 Automatic Triggers)</h3>
+              <button type="button" class="btn btn-sm btn-primary" onclick="sendTestApprovalNotification()"><i class="fas fa-bell"></i> Test Instant Notification (Web + Android)</button>
+            </div>
+            <div style="padding:0 18px 16px; display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px; font-size:12.5px;">
+              <div style="padding:10px; background:#fff; border:1px solid #e2e8f0; border-radius:10px;">
+                <strong style="color:#dc2626;">1. Discount &gt; 4% / Below Floor Rate</strong><br>
+                <span style="color:#475569;">If a customer bargains below our minimum rate on Phone or WhatsApp, AI asks you before confirming.</span>
+              </div>
+              <div style="padding:10px; background:#fff; border:1px solid #e2e8f0; border-radius:10px;">
+                <strong style="color:#2563eb;">2. Live Voice Call Exception</strong><br>
+                <span style="color:#475569;">During an active call, AI alerts your phone &amp; web instantly. Your Approve/Reject speaks live to the customer!</span>
+              </div>
+              <div style="padding:10px; background:#fff; border:1px solid #e2e8f0; border-radius:10px;">
+                <strong style="color:#d97706;">3. Custom Site Visit / Slot Request</strong><br>
+                <span style="color:#475569;">When a customer requests a specific technician time slot, it appears here for route confirmation.</span>
+              </div>
+              <div style="padding:10px; background:#fff; border:1px solid #e2e8f0; border-radius:10px;">
+                <strong style="color:#059669;">4. Payment &amp; UTR Verification</strong><br>
+                <span style="color:#475569;">Advance/UPI payments from your Android SMS Listener sync below for 1-click slot confirmation.</span>
+              </div>
+            </div>
+          </div>
+
           <div class="table-card">
             <div class="table-header-bar">
               <h3>High-Value & Negotiation Exceptions (> 4% Discount)</h3>
@@ -2104,7 +2129,7 @@
     }
   </script>
 
-  <script src="app.js?v=20261224_v49"></script>
+  <script src="app.js?v=20261224_v50"></script>
   <!-- Modal: Add / Edit Product in Catalog -->
   <div id="modal-catalog-item" class="modal-overlay hidden">
     <div class="modal-container" style="max-width:540px;">

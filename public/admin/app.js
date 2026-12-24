@@ -5089,3 +5089,19 @@ async function revokeAllDevices() {
   });
   signOutAdmin('All devices logged out. OTP will be required on next login.');
 }
+
+async function sendTestApprovalNotification() {
+  const token = localStorage.getItem('gcm_admin_token') || '';
+  const res = await fetch('/api/admin/gcm-ai/approvals/test', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+    body: JSON.stringify({})
+  });
+  const d = await res.json();
+  if (d.success) {
+    if (typeof loadApprovals === 'function') loadApprovals();
+    alert('Test Approval Sent! Check both Web Toast & Android Phone Notification.');
+  } else {
+    alert(d.error || 'Failed to send test approval');
+  }
+}

@@ -1248,7 +1248,7 @@ ${rates.slice(0, 20).map((r) => `- ${r.category}: ${r.product_name} (Max ₹${r.
 // ── Live Owner Approvals Stream (Multi-Device Laptop + Mobile Push) ──────────
 const approvalSseClients = new Set<any>();
 
-function broadcastApprovalEvent(event: string, payload: any) {
+export function broadcastApprovalEvent(event: string, payload: any) {
   const line = `event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`;
   for (const client of approvalSseClients) {
     try {
@@ -1284,6 +1284,30 @@ gcmAiRouter.get('/approvals/stream', (req, res) => {
     clearInterval(hb);
     approvalSseClients.delete(res);
   });
+});
+
+
+gcmAiRouter.post('/approvals/test', (req, res) => {
+  try {
+    const id = 'APP-TEST-' + Date.now().toString(36);
+    const reason = String(req.body?.reason || 'Test Instant Notification: Customer requested 8% discount on 3mm SS316 Invisible Grill (Verify Web + Android Push)');
+    db.prepare(`
+      INSERT INTO owner_approvals (id, lead_id, reason, requested_discount_pct, proposed_rate, status)
+      VALUES (?, 'TEST-LEAD', ?, 8, 165, 'PENDING')
+    `).run(id, reason);
+    broadcastApprovalEvent('new_approval', {
+      id,
+      lead_id: 'TEST-LEAD',
+      reason,
+      requested_discount_pct: 8,
+      proposed_rate: 165,
+      status: 'PENDING',
+      created_at: new Date().toISOString()
+    });
+    res.json({ success: true, id, message: 'Instant notification broadcasted to Web & Android!' });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message });
+  }
 });
 
 gcmAiRouter.post('/approvals/broadcast', (req, res) => {

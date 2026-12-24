@@ -13,6 +13,7 @@
  * 10. Distinct outputs: Requirement Summary vs Preliminary Estimate vs Official Quote
  */
 
+import { broadcastApprovalEvent } from '../api/gcm-ai-routes.js';
 import {
   ConversationState,
   ProductCategory,
@@ -489,6 +490,7 @@ export function handleSalesConversation(input: SalesConsultantInput): SalesConsu
           state.lead_id || ('LEAD-' + sessionId.replace(/\D/g, '').slice(-8)),
           `Customer requested installation appointment: "${preferredSlot}" for ${state.active_product_category || 'Service'}`
         );
+        broadcastApprovalEvent('new_approval', { id: approvalId, reason: `Appointment Slot: ${preferredSlot}`, status: 'PENDING' });
       } catch (err) {
         // Fallback safely
       }
