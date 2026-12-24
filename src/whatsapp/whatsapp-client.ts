@@ -237,7 +237,8 @@ export async function markWhatsAppAsRead(messageId: string): Promise<void> {
       body: JSON.stringify({
         messaging_product: 'whatsapp',
         status: 'read',
-        message_id: messageId
+        message_id: messageId,
+        typing_indicator: { type: 'text' }
       })
     });
   } catch {
@@ -301,3 +302,32 @@ export async function sendWhatsAppTemplate(
   }
 }
 
+
+
+export async function sendWhatsAppMedia(
+  toPhone: string,
+  mediaType: 'image' | 'video',
+  mediaUrl: string,
+  caption: string = ''
+): Promise<any> {
+  const token = process.env.WHATSAPP_ACCESS_TOKEN;
+  const phoneId = process.env.WHATSAPP_PHONE_NUMBER_ID;
+  const cleanPhone = String(toPhone || '').replace(/\D/g, '');
+  if (!token || !phoneId || !cleanPhone) return { success: false, error: 'Missing WhatsApp config or phone' };
+
+  const mediaPayload: any = { link: mediaUrl };
+  if (caption) mediaPayload.caption = caption;
+
+  const resp = await fetch(`https://graph.facebook.com/v21.0/${phoneId}/messages`, {
+    method: 'POST',
+    headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      messaging_product: 'whatsapp',
+      to: cleanPhone,
+      type: mediaType,
+      [mediaType]: mediaPayload
+    })
+  });
+  const data = await resp.json().catch(() => ({}));
+  return { success: resp.ok, data };
+}

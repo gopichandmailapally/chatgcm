@@ -10,6 +10,7 @@ import { Router, Response } from 'express';
 import { processChatConversation } from '../ai/orchestrator.js';
 import {
   sendWhatsAppMessage,
+  sendWhatsAppMedia,
   sendWhatsAppInteractiveButtons,
   sendWhatsAppDocument,
   sendWhatsAppTemplate,
@@ -340,23 +341,75 @@ whatsappRouter.post('/webhook', (req, res) => {
         resolvedWebsiteId = existingLead?.website_id || 'gcmsafetynets';
       }
 
-      const aiResponse = await processChatConversation({
-        websiteId: resolvedWebsiteId,
-        sessionId,
-        customerName,
-        phone: senderPhone,
-        message: incomingText
-      });
+      // Ensure portfolio_media table exists
+      try {
+        db.exec(`CREATE TABLE IF NOT EXISTS portfolio_media (
+          id TEXT PRIMARY KEY,
+          product_category TEXT NOT NULL,
+          media_type TEXT NOT NULL DEFAULT 'image',
+          title TEXT,
+          url TEXT NOT NULL,
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        )`);
+      } catch {}
 
-      console.log(`🤖 [WhatsApp AI Reply] To +${senderPhone}: "${aiResponse.reply.substring(0, 80)}..."`);
+      // Check prior Voice Call continuity for this phone number
+      let priorCallNote = '';
+      try {
+        const lastCall = db.prepare(`SELECT product_interest, summary_text, language, created_at FROM voice_call_logs WHERE caller_phone LIKE ? ORDER BY created_at DESC LIMIT 1`).get(`%${cleanPhone}%`) as any;
+        if (lastCall && history.length <= 2) {
+          const prod = lastCall.product_interest || 'our services';
+          priorCallNote = `Namaste! Earlier we spoke on call regarding *${prod}*. Just confirming we are continuing right from our call discussion — `;
+        }
+      } catch {}
 
-      // Send AI reply back to WhatsApp
-      const sendResult = await sendWhatsAppMessage(senderPhone, aiResponse.reply);
+      // Initial "Hi" Greeting -> Ask Full Name & Exact Location first (no premature photo/spec dump)
+      const isSimpleHi = /^(hi|hello|hey|namaste|hii+|good morning|good evening|హాయ్|నమస్తే)[!.,\s]*$/i.test(incomingText.trim());
+      let replyText = '';
+      let aiResponse: any = {};
+      if (isSimpleHi && history.length <= 1 && (!customerName || customerName === 'Valued Customer' || customerName === 'WhatsApp User')) {
+        replyText = `${priorCallNote}Namaste from *GCM Enterprises Sales Team*! How can we help you today? Could you please share your *Full Name* and *Exact Location / City* so our team can assist you properly?`;
+      } else {
+        aiResponse = await processChatConversation({
+          websiteId: resolvedWebsiteId,
+          sessionId,
+          customerName,
+          phone: senderPhone,
+          message: incomingText
+        });
+        replyText = String(aiResponse.reply || '')
+          .replace(/\b(Lalitha Devi|Venkatesh|GCM AI Team|AI Team|AI Sales Agent)\b/gi, 'GCM Enterprises Sales Team');
+        if (priorCallNote && !replyText.toLowerCase().includes('spoke on call')) {
+          replyText = priorCallNote + replyText;
+        }
+      }
+
+      // Human-like Typing Delay (4s to 8.5s) + Meta Typing Indicator
+      if (typeof messageId !== 'undefined' && messageId) {
+        markWhatsAppAsRead(messageId).catch(() => {});
+      }
+      const typingDelayMs = Math.min(8500, Math.max(4000, replyText.length * 22));
+      await new Promise((resolve) => setTimeout(resolve, typingDelayMs));
+
+      console.log(`💬 [GCM Enterprises Sales Team] To +${senderPhone} (after ${typingDelayMs}ms typing): "${replyText.substring(0, 80)}..."`);
+
+      // Send reply back to WhatsApp
+      const sendResult = await sendWhatsAppMessage(senderPhone, replyText);
+
+      // Portfolio Photos / Videos Auto-Send if customer asks for work samples
+      if (/(photo|photos|pic|pics|video|videos|work|sample|portfolio|ఫోటో|వీడియో)/i.test(incomingText)) {
+        try {
+          const mediaRows = db.prepare(`SELECT * FROM portfolio_media WHERE LOWER(product_category) LIKE ? OR ? LIKE '%' || LOWER(product_category) || '%' LIMIT 3`).all(`%${resolvedWebsiteId}%`, incomingText.toLowerCase()) as any[];
+          for (const mr of mediaRows) {
+            await sendWhatsAppMedia(senderPhone, mr.media_type === 'video' ? 'video' : 'image', mr.url, mr.title || 'GCM Enterprises Work Sample');
+          }
+        } catch {}
+      }
       const outboundWamid = sendResult?.data?.messages?.[0]?.id || ('WAMID-OUT-' + Date.now());
 
       const aiMsgObj = {
         role: 'assistant',
-        content: aiResponse.reply,
+        content: replyText,
         wamid: outboundWamid,
         receipt: sendResult?.success ? 'sent' : 'failed',
         timestamp: new Date().toISOString()
@@ -383,7 +436,7 @@ whatsappRouter.post('/webhook', (req, res) => {
       }
 
       // If quotation generated, send interactive action buttons
-      if (aiResponse.cardType === 'quotation' && aiResponse.cardData) {
+      if (aiResponse?.cardType === 'quotation' && aiResponse.cardData) {
         const viewUrl = aiResponse.cardData.officialViewUrl;
         if (viewUrl) {
           await sendWhatsAppInteractiveButtons(

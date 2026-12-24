@@ -680,7 +680,7 @@ function renderMessages(messages) {
     if (isHumanAgent) {
       senderLabel = '👤 Gopichand | Operations Admin';
     } else if (isAi) {
-      senderLabel = `🤖 ${escapeHtml(m.agent_name || activeChatLead?.assigned_staff || 'Lalitha Devi | GCM AI Team (+91 99123 99334)')}`;
+      senderLabel = '💼 GCM Enterprises Sales Team (+91 99123 99334)';
     } else {
       senderLabel = activeChatLead?.customer_name || 'WhatsApp Customer';
     }
@@ -1032,7 +1032,7 @@ function handleIncomingLiveMessage(data) {
       div.className = `wa-message-bubble ${bubbleClass}`;
       if (data.message.wamid) div.setAttribute('data-wamid', data.message.wamid);
       div.innerHTML = `
-        <span class="wa-msg-sender">${isCustomer ? (activeChatLead?.customer_name || 'Customer') : (isHuman ? '👤 Gopichand | Direct' : `🤖 ${escapeHtml(activeChatLead?.assigned_staff || 'Lalitha Devi | GCM AI Team')}`)}</span>
+        <span class="wa-msg-sender">${isCustomer ? (activeChatLead?.customer_name || 'Customer') : (isHuman ? '👤 Gopichand | Direct' : '💼 GCM Enterprises Sales Team (+91 99123 99334)')}</span>
         <div class="wa-msg-text">${escapeHtml(data.message.content || '').replace(/\n/g, '<br>')}</div>
         <span class="wa-msg-meta">${new Date(data.message.timestamp || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} ${isCustomer ? '' : '✓'}</span>
       `;
