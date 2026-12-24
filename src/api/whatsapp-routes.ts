@@ -177,6 +177,38 @@ whatsappRouter.post('/webhook', (req, res) => {
         incomingText = message.interactive?.button_reply?.title || message.interactive?.button_reply?.id || '';
       } else if (message.type === 'button') {
         incomingText = message.button?.text || message.button?.payload || '';
+      } else if (message.type === 'image' && message.image?.id) {
+        const caption = message.image?.caption || '';
+        incomingText = caption ? `[Payment/Product Image: ${caption}]` : '[Customer sent an Image / Payment Screenshot]';
+        try {
+          const waToken = process.env.WHATSAPP_ACCESS_TOKEN || process.env.META_ACCESS_TOKEN || '';
+          if (waToken) {
+            const metaInfo = await fetch(`https://graph.facebook.com/v20.0/${encodeURIComponent(message.image.id)}`, {
+              headers: { Authorization: `Bearer ${waToken}` },
+            }).then(r => r.json()) as any;
+            if (metaInfo?.url) {
+              const imgResp = await fetch(metaInfo.url, { headers: { Authorization: `Bearer ${waToken}` } });
+              const buf = Buffer.from(await imgResp.arrayBuffer());
+              const b64 = buf.toString('base64');
+              const adminKey = process.env.ADMIN_API_KEY || '';
+              const vr = await fetch('http://127.0.0.1:3020/api/admin/gcm-ai/verify-payment-screenshot', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-Admin-Key': adminKey },
+                body: JSON.stringify({
+                  customer_phone: senderPhone,
+                  customer_name: customerName,
+                  imageBase64: b64,
+                  mimeType: metaInfo.mime_type || 'image/jpeg',
+                }),
+              }).then(r => r.json()) as any;
+              if (vr?.success && (vr.extracted_amount > 0 || vr.extracted_utr)) {
+                incomingText = `[SYSTEM PAYMENT SCREENSHOT OCR] Amount: ₹${vr.extracted_amount || 0} | UTR: ${vr.extracted_utr || 'None'} | App: ${vr.payment_app || 'UPI'} | Bank Credit Match Status: ${vr.match_status}. ${vr.match_status === 'VERIFIED_CREDITED' ? 'PAYMENT IS VERIFIED & CREDITED IN OWNER ACCOUNT — Confirm receipt & ask preferred slot timing!' : 'NOT YET MATCHED IN PHONE CREDITS — Tell customer our system is verifying the credit and slot will be confirmed once credited.'}`;
+              }
+            }
+          }
+        } catch (imgErr: any) {
+          console.warn('⚠️ [WA Image OCR] skipped:', imgErr?.message);
+        }
       }
 
       if (!incomingText.trim()) {

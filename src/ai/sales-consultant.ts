@@ -309,7 +309,7 @@ export function handleSalesConversation(input: SalesConsultantInput): SalesConsu
       ? "అవును సర్, నేను జిసిఎమ్ ఎంటర్‌ప్రైజెస్ అధికారిక AI సేల్స్ కన్సల్టెంట్‌ని. మా ప్రొడక్ట్స్, కొలతలు మరియు ఖచ్చితమైన ఎస్టిమేషన్ వివరాల్లో మీకు సహాయం చేయడానికి ఇక్కడ ఉన్నాను సర్. మీకు ఏ ప్రొడక్ట్ వివరాలు కావాలి సర్?"
       : lang === "hindi"
       ? "जी हाँ सर, मैं जीसीएम एंटरप्राइजेज का आधिकारिक एआई सेल्स कंसल्टेंट हूँ। मैं आपको उत्पादों, स्पेसिफिकेशन्स और सटीक कोटेशन में पूरी सहायता करूँगा। आप किस उत्पाद के बारे में जानना चाहते हैं?"
-      : "Yes, I am Venkatesh, an authorized AI sales consultant representing GCM Enterprises. I'm here to explain our product specifications, recommend the right materials, and calculate accurate estimates for your project. How can I assist you today?";
+      : "Yes, I am Lalitha Devi, an authorized AI sales consultant representing GCM Enterprises. I'm here to explain our product specifications, recommend the right materials, and calculate accurate estimates for your project. How can I assist you today?";
     saveConversationState(sessionId, state);
     return { replyText: aiDisclosure };
   }
@@ -321,7 +321,7 @@ export function handleSalesConversation(input: SalesConsultantInput): SalesConsu
       ? "నేను జిసిఎమ్ ఎంటర్‌ప్రైజెస్ నుండి వెంకటేష్ ని సర్, సీనియర్ సేల్స్ కన్సల్టెంట్‌ని. నేను మీకు ఎలా సహాయపడగలను సర్?"
       : lang === "hindi"
       ? "मैं जीसीएम एंटरप्राइजेज से वेंकटेश बात कर रहा हूँ। मैं आपकी किस प्रकार सहायता कर सकता हूँ सर?"
-      : "Hello! I'm Venkatesh from GCM Enterprises. How can I help you?";
+      : "Hello! I'm Lalitha Devi from GCM Enterprises. How can I help you?";
     saveConversationState(sessionId, state);
     return { replyText: idReply };
   }
@@ -340,7 +340,7 @@ export function handleSalesConversation(input: SalesConsultantInput): SalesConsu
         ? "నమస్కారం! నేను జిసిఎమ్ ఎంటర్‌ప్రైజెస్ నుండి వెంకటేష్ ని. నేను మీకు ఎలా సహాయపడగలను సర్?"
         : lang === "hindi"
         ? "नमस्ते! मैं जीसीएम एंटरप्राइजेज से वेंकटेश बात कर रहा हूँ। मैं आपकी क्या सहायता कर सकता हूँ?"
-        : "Hello! I'm Venkatesh from GCM Enterprises. How can I help you?";
+        : "Hello! I'm Lalitha Devi from GCM Enterprises. How can I help you?";
       return { replyText: introReply };
     }
   }
@@ -454,6 +454,12 @@ export function handleSalesConversation(input: SalesConsultantInput): SalesConsu
   const dateMatch = userText.match(/\b(?:tomorrow|today|day\s*after\s*tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|\d{1,2}(?:st|nd|rd|th)?\s*(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)?)\b/i);
   const timeMatch = userText.match(/\b(?:\d{1,2}(?::\d{2})?\s*(?:am|pm)|morning|afternoon|evening|\d{1,2}\s*(?:o'?clock))\b/i);
   const isSlotGiven = Boolean(dateMatch || timeMatch);
+
+  const isNewTopicOrRateQuery = /(?:rate|price|cost|quote|sqft|sft|grill|net|grass|hanger|balcony|cricket|pigeon|bird|cancel|change)/i.test(lower);
+  if (state.stage === 'APPOINTMENT_REQUESTED' && isNewTopicOrRateQuery && !isSlotGiven) {
+    state.stage = 'INTENT_DISCOVERY';
+    saveConversationState(sessionId, state);
+  }
 
   const inAppointmentWorkflow = (state.stage === 'APPOINTMENT_REQUESTED') ||
     ((state.stage === 'ESTIMATE_PREPARED' || state.active_quote) && (isBookingIntent || isAffirmative || isSlotGiven));

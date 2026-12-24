@@ -59,7 +59,7 @@ const REGIONAL_PROFILES: Record<string, RegionalProfile> = {
   // 1. Telangana & Hyderabad HQ
   hyderabad: {
     primaryCity: 'Hyderabad',
-    agentName: 'Venkatesh',
+    agentName: 'Lalitha Devi',
     gender: 'male',
     designation: 'Senior Technical Consultant & Site Coordinator',
     defaultLanguages: ['telugu', 'english', 'hindi'],

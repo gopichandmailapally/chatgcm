@@ -444,6 +444,187 @@ export function initDatabase() {
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE SET NULL
     );
+
+    -- 28. GCM-AI Milestone 1: Owner Telugu Teaching Studio
+    CREATE TABLE IF NOT EXISTS teaching_lessons (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      author TEXT NOT NULL DEFAULT 'Owner',
+      language TEXT NOT NULL DEFAULT 'te',
+      audio_filename TEXT,
+      audio_sha256 TEXT NOT NULL,
+      audio_bytes INTEGER DEFAULT 0,
+      asr_transcript TEXT DEFAULT '',
+      corrected_transcript TEXT NOT NULL,
+      extracted_rules_json TEXT DEFAULT '[]',
+      status TEXT NOT NULL DEFAULT 'pending_review',
+      version INTEGER NOT NULL DEFAULT 1,
+      reviewed_by TEXT,
+      reviewed_at DATETIME,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+
+    -- 29. GCM-AI Milestone 2: Shared Multilingual Canonical Facts & Bundles
+    CREATE TABLE IF NOT EXISTS canonical_facts (
+      fact_id TEXT PRIMARY KEY,
+      source_lesson_id TEXT,
+      category TEXT NOT NULL DEFAULT 'general',
+      title TEXT NOT NULL,
+      valid_from DATE NOT NULL,
+      valid_until DATE,
+      approved_version INTEGER NOT NULL DEFAULT 1,
+      status TEXT NOT NULL DEFAULT 'active',
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS fact_renderings (
+      id TEXT PRIMARY KEY,
+      fact_id TEXT NOT NULL,
+      language TEXT NOT NULL,
+      rendered_text TEXT NOT NULL,
+      reviewed_by TEXT DEFAULT 'Owner',
+      version INTEGER NOT NULL DEFAULT 1,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(fact_id, language),
+      FOREIGN KEY (fact_id) REFERENCES canonical_facts(fact_id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS knowledge_bundles (
+      bundle_version TEXT PRIMARY KEY,
+      notes TEXT DEFAULT '',
+      snapshot_json TEXT NOT NULL,
+      snapshot_sha256 TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'active',
+      published_by TEXT NOT NULL DEFAULT 'Owner',
+      published_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS conversation_bundle_pins (
+      conversation_id TEXT PRIMARY KEY,
+      bundle_version TEXT NOT NULL,
+      pinned_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+
+    -- 30. GCM-AI Milestone 3: Deterministic Pricing Catalog & Quote Provenance
+    CREATE TABLE IF NOT EXISTS approved_pricing_catalog (
+      sku TEXT PRIMARY KEY,
+      product_name TEXT NOT NULL,
+      unit TEXT NOT NULL DEFAULT 'sqft',
+      region TEXT NOT NULL DEFAULT 'ALL',
+      min_charge_paise INTEGER NOT NULL DEFAULT 0,
+      unit_rate_paise INTEGER NOT NULL,
+      installation_rate_paise INTEGER NOT NULL DEFAULT 0,
+      gst_pct INTEGER NOT NULL DEFAULT 18,
+      max_discount_pct INTEGER NOT NULL DEFAULT 4,
+      valid_from DATE NOT NULL,
+      valid_until DATE NOT NULL,
+      status TEXT NOT NULL DEFAULT 'active',
+      approved_by TEXT NOT NULL DEFAULT 'Owner',
+      catalog_version TEXT NOT NULL DEFAULT 'CAT-2026.1',
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS quote_provenance (
+      quote_id TEXT PRIMARY KEY,
+      sku TEXT NOT NULL,
+      region TEXT NOT NULL,
+      length_ft REAL NOT NULL,
+      width_ft REAL NOT NULL,
+      quantity INTEGER NOT NULL DEFAULT 1,
+      area_sqft REAL NOT NULL,
+      subtotal_paise INTEGER NOT NULL,
+      installation_paise INTEGER NOT NULL,
+      gst_paise INTEGER NOT NULL,
+      total_paise INTEGER NOT NULL,
+      discount_pct INTEGER NOT NULL DEFAULT 0,
+      catalog_version TEXT NOT NULL,
+      bundle_version TEXT NOT NULL,
+      approval_id TEXT NOT NULL,
+      language TEXT NOT NULL DEFAULT 'te',
+      rendered_quote TEXT NOT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+
+    -- 31. GCM-AI Milestone 4: Timestamped Call Audit & Retention Controls
+    CREATE TABLE IF NOT EXISTS call_audit_sessions (
+      session_id TEXT PRIMARY KEY,
+      phone TEXT NOT NULL,
+      lead_id TEXT,
+      direction TEXT NOT NULL DEFAULT 'inbound',
+      started_utc TEXT NOT NULL,
+      model_version TEXT NOT NULL DEFAULT 'gcm-sales:latest',
+      bundle_version TEXT NOT NULL DEFAULT 'v1.0.0',
+      source_audio_sha256 TEXT DEFAULT '',
+      consent_recorded INTEGER NOT NULL DEFAULT 1,
+      retention_days INTEGER NOT NULL DEFAULT 90,
+      status TEXT NOT NULL DEFAULT 'recorded',
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS call_audit_turns (
+      id TEXT PRIMARY KEY,
+      session_id TEXT NOT NULL,
+      channel TEXT NOT NULL,
+      start_ms INTEGER NOT NULL,
+      end_ms INTEGER NOT NULL,
+      transcript TEXT NOT NULL,
+      word_alignments_json TEXT DEFAULT '[]',
+      issue_span_flag INTEGER NOT NULL DEFAULT 0,
+      reviewer_note TEXT DEFAULT '',
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (session_id) REFERENCES call_audit_sessions(session_id) ON DELETE CASCADE
+    );
+
+    -- 32. GCM-AI Milestone 5: Translated Review Clips
+    CREATE TABLE IF NOT EXISTS translated_review_clips (
+      clip_id TEXT PRIMARY KEY,
+      session_id TEXT NOT NULL,
+      start_ms INTEGER NOT NULL,
+      end_ms INTEGER NOT NULL,
+      source_language TEXT NOT NULL DEFAULT 'ta',
+      source_audio_sha256 TEXT NOT NULL,
+      original_transcript TEXT NOT NULL,
+      telugu_translation TEXT NOT NULL,
+      english_translation TEXT NOT NULL,
+      synthesized_audio_label TEXT NOT NULL DEFAULT 'Lalitha Synthesized Translation (Non-Original)',
+      is_synthesized INTEGER NOT NULL DEFAULT 1,
+      uncertain_flag INTEGER NOT NULL DEFAULT 0,
+      linked_lesson_id TEXT,
+      review_status TEXT NOT NULL DEFAULT 'pending',
+      reviewed_by TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+
+    -- 33. GCM-AI Milestone 6: Regression Suite Runs
+    CREATE TABLE IF NOT EXISTS regression_runs (
+      run_id TEXT PRIMARY KEY,
+      total_cases INTEGER NOT NULL,
+      passed_cases INTEGER NOT NULL,
+      failed_cases INTEGER NOT NULL,
+      bundle_version TEXT NOT NULL,
+      model_name TEXT NOT NULL DEFAULT 'gcm-sales:latest',
+      results_json TEXT NOT NULL,
+      triggered_by TEXT NOT NULL DEFAULT 'Admin',
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+
+    -- 34. GCM-AI Milestone 7: Server-Side Outbound Deployment Gate
+    CREATE TABLE IF NOT EXISTS deployment_gates (
+      gate_id TEXT PRIMARY KEY,
+      bundle_version TEXT NOT NULL,
+      model_name TEXT NOT NULL,
+      config_hash TEXT NOT NULL,
+      regression_run_id TEXT NOT NULL,
+      approved_by TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'approved',
+      emergency_stop INTEGER NOT NULL DEFAULT 0,
+      live_calls_enabled INTEGER NOT NULL DEFAULT 0,
+      expires_at DATETIME NOT NULL,
+      notes TEXT DEFAULT '',
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
   `);
 
   // Safe column migrations for existing databases
@@ -512,7 +693,7 @@ export function initDatabase() {
     { table: 'leads', col: 'payment_verification_status', def: 'TEXT DEFAULT "NONE"' },
     // Phase 2: Autonomous Multi-Agent Workforce Concurrency & Ownership
     { table: 'conversations', col: 'active_agent_id', def: 'TEXT DEFAULT "reception_agent"' },
-    { table: 'conversations', col: 'active_agent_name', def: 'TEXT DEFAULT "Venkatesh"' },
+    { table: 'conversations', col: 'active_agent_name', def: 'TEXT DEFAULT "Lalitha Devi"' },
     { table: 'conversations', col: 'agent_lock_expires_at', def: 'INTEGER DEFAULT 0' },
     { table: 'conversations', col: 'handoff_history', def: 'TEXT DEFAULT "[]"' },
     // Phase 11: AI Voice Calling tracking
@@ -904,7 +1085,7 @@ export function seedB2BSaaSDefaults() {
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       `);
       insertAgent.run('AGT-GOPICHAND', 'Gopichand Mailapally', 'gopichand@gcm.enterprises', 'ADMIN', '9912399224', '👑', 'ONLINE', 12);
-      insertAgent.run('AGT-VENKATESH', 'Venkatesh (Sales Lead)', 'venkatesh@gcmsafetynets.in', 'SALES_AGENT', '9912399334', '👨‍💼', 'ONLINE', 18);
+      insertAgent.run('AGT-LALITHA', 'Lalitha Devi (AI Lead)', 'venkatesh@gcmsafetynets.in', 'SALES_AGENT', '9912399334', '👨‍💼', 'ONLINE', 18);
       insertAgent.run('AGT-RAMESH', 'Ramesh (Technical Lead)', 'ramesh@netsocean.com', 'SALES_AGENT', '9848012345', '👷', 'ONLINE', 9);
       insertAgent.run('AGT-SUNITA', 'Sunita (Support & Triage)', 'support@gcm.enterprises', 'SUPPORT', '9966499144', '👩‍💼', 'ONLINE', 5);
     }

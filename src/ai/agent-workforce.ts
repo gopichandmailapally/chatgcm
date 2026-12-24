@@ -48,7 +48,7 @@ export const WORKFORCE_REGISTRY: Record<AgentCapabilityId, AgentDefinition> = {
   reception_agent: {
     id: 'reception_agent',
     title: 'Customer Reception and Qualification Agent',
-    defaultName: 'Venkatesh',
+    defaultName: 'Lalitha Devi',
     scope: 'Inbound greetings, language detection, intent discovery, location identification',
     responsibilities: ['Acknowledge customer', 'Identify inquiry category', 'Route to technical or sales advisor'],
     canApproveRestrictedActions: false
@@ -56,7 +56,7 @@ export const WORKFORCE_REGISTRY: Record<AgentCapabilityId, AgentDefinition> = {
   technical_agent: {
     id: 'technical_agent',
     title: 'Product Knowledge and Technical Advisory Agent',
-    defaultName: 'Venkatesh (Technical)',
+    defaultName: 'Lalitha Devi (Technical)',
     scope: 'Material specifications, wire grades (SS304 vs SS316), mesh sizes, 2-inch vs 3-inch spacing, warranties',
     responsibilities: ['Explain technical specs', 'Recommend suitable material', 'Provide installation guidance'],
     canApproveRestrictedActions: false
@@ -64,7 +64,7 @@ export const WORKFORCE_REGISTRY: Record<AgentCapabilityId, AgentDefinition> = {
   sales_agent: {
     id: 'sales_agent',
     title: 'Sales and Negotiation Agent',
-    defaultName: 'Venkatesh (Commercial)',
+    defaultName: 'Ananya Sharma (Commercial)',
     scope: 'Requirement collection, price negotiation within authorized bounds, floor rate protection',
     responsibilities: ['Gather dimensions', 'Apply authorized courtesy discount up to floor', 'Protect floor rates'],
     canApproveRestrictedActions: false
