@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#4f46e5">
-  <link rel="stylesheet" href="styles.css?v=20261224_v55">
+  <link rel="stylesheet" href="styles.css?v=20261224_v56">
   <script>
     // Critical Security Gate: Deny unauthenticated access to internal command center
     (function() {
@@ -1436,7 +1436,7 @@
 
           <!-- 6-Tab AI Studio -->
           <div class="studio-tabs-bar">
-            <button class="studio-tab-btn active" onclick="switchGcmAiSubtab('lessons', this)"><i class="fas fa-chalkboard-user"></i> Train AI</button>
+            <button class="studio-tab-btn active" id="train-ai-agents-tab-btn" onclick="switchGcmAiSubtab('lessons', this)"><i class="fas fa-chalkboard-user"></i> Train AI Agents</button>
             <button class="studio-tab-btn" id="ai-doubts-tab-btn" onclick="switchGcmAiSubtab('doubts', this); loadAiDoubtsQueue();"><i class="fas fa-circle-question" style="color:#f59e0b;"></i> AI Doubts <span id="ai-doubts-badge" style="background:#ef4444; color:#fff; border-radius:999px; padding:1px 7px; font-size:11px; margin-left:4px;">0</span></button>
             <button class="studio-tab-btn" onclick="switchGcmAiSubtab('estimations', this); loadGcmDocsReference();"><i class="fas fa-file-invoice-dollar" style="color:#10b981;"></i> Estimations &amp; Bills (gcm.enterprises)</button>
             <button class="studio-tab-btn" onclick="switchGcmAiSubtab('practice', this)"><i class="fas fa-phone-volume"></i> Talk to AI (Test Call)</button>
@@ -2139,7 +2139,7 @@
     }
   </script>
 
-  <script src="app.js?v=20261224_v55"></script>
+  <script src="app.js?v=20261224_v56"></script>
   <!-- Modal: Add / Edit Product in Catalog -->
   <div id="modal-catalog-item" class="modal-overlay hidden">
     <div class="modal-container" style="max-width:540px;">

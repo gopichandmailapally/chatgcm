@@ -4798,17 +4798,18 @@ async function loadAiDoubtsQueue() {
       return;
     }
 
+    window._pendingDoubtsMap = {};
+    pending.forEach(q => { window._pendingDoubtsMap[q.id] = q; });
     list.innerHTML = pending.map((q) => `
-      <div style="padding:14px; background:#ffffff; border:1px solid #e2e8f0; border-left:4px solid #f59e0b; border-radius:10px; display:grid; gap:8px;">
+      <div style="padding:14px; background:#ffffff; border:1px solid #e2e8f0; border-left:4px solid #f59e0b; border-radius:10px; display:grid; gap:10px; cursor:pointer;" onclick="if(event.target.tagName!=='BUTTON' && event.target.tagName!=='TEXTAREA' && event.target.tagName!=='I') goToTrainAgentWithDoubt('${escapeHtml(q.id)}')">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
           <span style="font-size:11.5px; font-weight:700; padding:2px 8px; border-radius:999px; background:#fef3c7; color:#92400e;">${escapeHtml(q.topic_title || 'General')}</span>
-          <span style="font-size:11px; color:#64748b;">${escapeHtml(q.source || 'proactive_audit')}</span>
+          <span style="font-size:11px; color:#64748b;">Tap to answer by Voice</span>
         </div>
-        <div style="font-size:14.5px; font-weight:700; color:#0f172a;">${escapeHtml(q.question_te || '')}</div>
+        <div style="font-size:15px; font-weight:700; color:#0f172a;">${escapeHtml(q.question_te || '')}</div>
         ${q.context_snippet ? `<div style="font-size:12.5px; color:#475569;">${escapeHtml(q.context_snippet)}</div>` : ''}
-        <textarea id="doubt-ans-${escapeHtml(q.id)}" class="form-control" rows="2" placeholder="Type your Telugu/English answer here to train all AI agents..."></textarea>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button type="button" class="btn btn-sm btn-green" onclick="answerAiDoubt('${escapeHtml(q.id)}')"><i class="fas fa-check"></i> Submit &amp; Train AI</button>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <button type="button" class="btn btn-sm btn-primary" onclick="goToTrainAgentWithDoubt('${escapeHtml(q.id)}')"><i class="fas fa-microphone"></i> Go to Train AI Agents (Voice)</button>
           <button type="button" class="btn btn-sm btn-outline" onclick="skipAiDoubt('${escapeHtml(q.id)}')"><i class="fas fa-forward"></i> Skip</button>
           <button type="button" class="btn btn-sm btn-outline" style="color:#64748b;" onclick="dismissAiDoubt('${escapeHtml(q.id)}')"><i class="fas fa-check-circle"></i> Not Needed</button>
         </div>
@@ -5187,4 +5188,37 @@ async function updateProfilePassword() {
   localStorage.setItem('gcm_admin_user', JSON.stringify(user));
   alert(d.message || 'Credentials updated successfully!');
   document.getElementById('gcm-profile-modal').style.display = 'none';
+}
+
+
+let _activeTrainingDoubtId = null;
+function goToTrainAgentWithDoubt(id) {
+  const q = (window._pendingDoubtsMap || {})[id];
+  if (!q) return;
+  _activeTrainingDoubtId = id;
+  switchGcmAiSubtab('lessons', document.getElementById('train-ai-agents-tab-btn'));
+  const chatBox = document.getElementById('coach-chat-messages');
+  if (chatBox) {
+    chatBox.innerHTML = `
+      <div style="background:#fef3c7; border:1px solid #f59e0b; color:#92400e; padding:12px 14px; border-radius:10px; align-self:flex-start; max-width:92%;">
+        <strong>Doubt Topic (${escapeHtml(q.topic_title || 'Policy')}):</strong><br>
+        <div style="font-size:15px; font-weight:700; margin-top:4px; color:#0f172a;">${escapeHtml(q.question_te || '')}</div>
+        <div style="font-size:12px; margin-top:6px; color:#475569;">Click <strong>Start Dictating Training</strong> below and explain your answer in Telugu/English by voice!</div>
+      </div>
+    `;
+  }
+  const inp = document.getElementById('coach-input');
+  if (inp) {
+    inp.value = `[Doubt: ${q.question_te}]\nMy Answer: `;
+    inp.focus();
+  }
+  if (typeof speakCoachReply === 'function' && q.question_te) {
+    speakCoachReply(q.question_te);
+  }
+  // Auto-mark doubt answered once saved in Train AI Agents
+  fetch(`/api/admin/gcm-ai/doubts/${encodeURIComponent(id)}/answer`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${localStorage.getItem('gcm_admin_token') || ''}` },
+    body: JSON.stringify({ answer: 'Opened in Train AI Agents for voice coaching.' })
+  }).then(() => { if (typeof loadAiDoubtsQueue === 'function') loadAiDoubtsQueue(); }).catch(() => {});
 }
