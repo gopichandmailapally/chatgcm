@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Router } from 'express';
+import { registerDocAndDoubtRoutes } from './gcm-doc-doubts-routes.js';
 import { db } from '../db/database.js';
 import {
   GCM_AI_MODELFILE_CONFIG,
@@ -26,6 +27,7 @@ import {
 } from '../ai/gcm-ai-governance.js';
 
 export const gcmAiRouter = Router();
+registerDocAndDoubtRoutes(gcmAiRouter);
 
 // Overview dashboard for the 7 GCM-AI milestones
 gcmAiRouter.get('/overview', (_req, res) => {

@@ -4753,3 +4753,215 @@ async function loadExpandableCallNotes() {
   } catch {}
 }
 document.addEventListener('DOMContentLoaded', () => { setTimeout(loadExpandableCallNotes, 1200); });
+
+
+// ── Proactive AI Doubts Queue & gcm.enterprises Estimation Bridge (v45) ────
+async function loadAiDoubtsQueue() {
+  try {
+    const token = localStorage.getItem('gcm_admin_token') || '';
+    const res = await fetch('/api/admin/gcm-ai/doubts', {
+      headers: token ? { 'Authorization': `Bearer ${token}` } : {}
+    });
+    const d = await res.json();
+    if (!d.success) return;
+    const pending = d.pending || [];
+    const counts = d.counts || {};
+    const badge = document.getElementById('ai-doubts-badge');
+    if (badge) badge.textContent = String(counts.pending || 0);
+
+    const banner = document.getElementById('ai-doubts-top-banner');
+    const bannerTxt = document.getElementById('ai-doubts-banner-text');
+    if (banner && bannerTxt) {
+      if ((counts.pending || 0) > 0) {
+        banner.style.display = 'flex';
+        bannerTxt.textContent = `AI Agents have ${counts.pending} pending clarifying doubt(s) across your topics!`;
+      } else {
+        banner.style.display = 'none';
+      }
+    }
+
+    const stats = document.getElementById('ai-doubts-stats');
+    if (stats) {
+      stats.innerHTML = `Pending: <strong>${counts.pending || 0}</strong> &bull; Answered &amp; Trained: <strong>${counts.answered || 0}</strong> &bull; Skipped: <strong>${counts.skipped || 0}</strong> &bull; Dismissed: <strong>${counts.dismissed || 0}</strong>`;
+    }
+
+    const list = document.getElementById('ai-doubts-list');
+    if (!list) return;
+    if (pending.length === 0) {
+      list.innerHTML = '<div style="padding:16px; background:#f8fafc; border:1px dashed #cbd5e1; border-radius:10px; color:#475569;">No pending doubts right now! Click <strong>Scan All Topics for New Doubts</strong> above to check for new gaps.</div>';
+      return;
+    }
+
+    list.innerHTML = pending.map((q) => `
+      <div style="padding:14px; background:#ffffff; border:1px solid #e2e8f0; border-left:4px solid #f59e0b; border-radius:10px; display:grid; gap:8px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <span style="font-size:11.5px; font-weight:700; padding:2px 8px; border-radius:999px; background:#fef3c7; color:#92400e;">${escapeHtml(q.topic_title || 'General')}</span>
+          <span style="font-size:11px; color:#64748b;">${escapeHtml(q.source || 'proactive_audit')}</span>
+        </div>
+        <div style="font-size:14.5px; font-weight:700; color:#0f172a;">${escapeHtml(q.question_te || '')}</div>
+        ${q.context_snippet ? `<div style="font-size:12.5px; color:#475569;">${escapeHtml(q.context_snippet)}</div>` : ''}
+        <textarea id="doubt-ans-${escapeHtml(q.id)}" class="form-control" rows="2" placeholder="Type your Telugu/English answer here to train all AI agents..."></textarea>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm btn-green" onclick="answerAiDoubt('${escapeHtml(q.id)}')"><i class="fas fa-check"></i> Submit &amp; Train AI</button>
+          <button type="button" class="btn btn-sm btn-outline" onclick="skipAiDoubt('${escapeHtml(q.id)}')"><i class="fas fa-forward"></i> Skip</button>
+          <button type="button" class="btn btn-sm btn-outline" style="color:#64748b;" onclick="dismissAiDoubt('${escapeHtml(q.id)}')"><i class="fas fa-check-circle"></i> Not Needed</button>
+        </div>
+      </div>
+    `).join('');
+  } catch (e) { console.warn('loadAiDoubtsQueue error:', e); }
+}
+
+async function generateNewAiDoubts() {
+  const btn = document.getElementById('generate-doubts-btn');
+  if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Scanning Topics...'; }
+  try {
+    const token = localStorage.getItem('gcm_admin_token') || '';
+    const res = await fetch('/api/admin/gcm-ai/doubts/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(token ? { 'Authorization': `Bearer ${token}` } : {}) },
+      body: '{}'
+    });
+    const d = await res.json();
+    await loadAiDoubtsQueue();
+    if (!d.success) alert(d.error || 'Could not scan topics');
+  } finally {
+    if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-wand-magic-sparkles"></i> Scan All Topics for New Doubts'; }
+  }
+}
+
+async function answerAiDoubt(id) {
+  const el = document.getElementById(`doubt-ans-${id}`);
+  const answer = (el?.value || '').trim();
+  if (!answer) return alert('Please type an answer first.');
+  const token = localStorage.getItem('gcm_admin_token') || '';
+  const res = await fetch(`/api/admin/gcm-ai/doubts/${encodeURIComponent(id)}/answer`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(token ? { 'Authorization': `Bearer ${token}` } : {}) },
+    body: JSON.stringify({ answer })
+  });
+  const d = await res.json();
+  if (!d.success) return alert(d.error || 'Failed to save answer');
+  await loadAiDoubtsQueue();
+  if (typeof loadGcmAiStudio === 'function') loadGcmAiStudio();
+}
+
+async function skipAiDoubt(id) {
+  const token = localStorage.getItem('gcm_admin_token') || '';
+  await fetch(`/api/admin/gcm-ai/doubts/${encodeURIComponent(id)}/skip`, {
+    method: 'POST',
+    headers: token ? { 'Authorization': `Bearer ${token}` } : {}
+  });
+  loadAiDoubtsQueue();
+}
+
+async function dismissAiDoubt(id) {
+  const token = localStorage.getItem('gcm_admin_token') || '';
+  await fetch(`/api/admin/gcm-ai/doubts/${encodeURIComponent(id)}/dismiss`, {
+    method: 'POST',
+    headers: token ? { 'Authorization': `Bearer ${token}` } : {}
+  });
+  loadAiDoubtsQueue();
+}
+
+function onEstSubtypeChange() {
+  const st = document.getElementById('est-subtype')?.value;
+  const gstBox = document.getElementById('est-is-gst');
+  if (st === 'supply_only' && gstBox) {
+    gstBox.checked = true;
+  }
+}
+
+async function loadGcmDocsReference() {
+  try {
+    const token = localStorage.getItem('gcm_admin_token') || '';
+    const res = await fetch('/api/admin/gcm-ai/gcm-docs-reference', {
+      headers: token ? { 'Authorization': `Bearer ${token}` } : {}
+    });
+    const d = await res.json();
+    if (!d.success) return;
+    const sum = document.getElementById('gcm-docs-ref-summary');
+    if (sum) {
+      sum.innerHTML = `Synced <strong>${d.non_turnkey_count}</strong> Non-Turnkey docs from <code>gcm.enterprises</code> (Excluded <strong>${d.excluded_turnkey_count}</strong> Turnkey projects) &bull; Estimations: <strong>${d.by_type?.estimation || 0}</strong>, Tax Invoices: <strong>${d.by_type?.tax_invoice || 0}</strong>, Cash Bills: <strong>${d.by_type?.bill || 0}</strong>`;
+    }
+    const termsEl = document.getElementById('est-terms');
+    if (termsEl && !termsEl.value.trim() && Array.isArray(d.top_terms)) {
+      termsEl.value = d.top_terms.slice(0, 5).map(t => t.term).join('\n');
+    }
+    const list = document.getElementById('gcm-docs-ref-list');
+    if (list) {
+      list.innerHTML = (d.docs || []).slice(0, 25).map((doc) => `
+        <div style="padding:10px 12px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; font-size:12.5px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <strong>${escapeHtml(doc.id)} (${escapeHtml(doc.type)})</strong>
+            <span style="color:#059669; font-weight:700;">₹${Number(doc.grand_total || 0).toLocaleString('en-IN')} ${doc.is_gst ? '(GST)' : '(Cash)'}</span>
+          </div>
+          <div style="color:#475569; margin:3px 0;">${escapeHtml(doc.customer_name || '')} &bull; ${escapeHtml(doc.subtype || 'normal')}</div>
+          <div style="color:#64748b;">${(doc.items || []).map(i => `${escapeHtml(i.description)} (${i.qty} ${escapeHtml(i.unit)} @ ₹${i.rate})`).join(', ')}</div>
+          <div style="margin-top:4px;"><a href="${escapeHtml(doc.view_url)}" target="_blank" style="color:#2563eb; font-weight:600;">Open in gcm.enterprises &rarr;</a></div>
+        </div>
+      `).join('');
+    }
+  } catch (e) { console.warn('loadGcmDocsReference error:', e); }
+}
+
+async function createAndShareGcmDoc() {
+  const btn = document.getElementById('est-create-btn');
+  const box = document.getElementById('est-result-box');
+  const name = document.getElementById('est-cust-name')?.value.trim();
+  const phone = document.getElementById('est-cust-phone')?.value.trim();
+  const desc = document.getElementById('est-item-desc')?.value.trim();
+  const qty = Number(document.getElementById('est-item-qty')?.value || 0);
+  const rate = Number(document.getElementById('est-item-rate')?.value || 0);
+  if (!name || !desc || qty <= 0 || rate <= 0) {
+    return alert('Please enter Customer Name, Product Description, Qty, and Rate.');
+  }
+  if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Creating...'; }
+  try {
+    const token = localStorage.getItem('gcm_admin_token') || '';
+    const termsRaw = document.getElementById('est-terms')?.value || '';
+    const res = await fetch('/api/admin/gcm-ai/create-and-share-doc', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(token ? { 'Authorization': `Bearer ${token}` } : {}) },
+      body: JSON.stringify({
+        doc_type: document.getElementById('est-doc-type')?.value || 'estimation',
+        estimation_subtype: document.getElementById('est-subtype')?.value || 'supply_installation',
+        is_gst: Boolean(document.getElementById('est-is-gst')?.checked),
+        part_payment_amount: Number(document.getElementById('est-part-payment')?.value || 0),
+        send_whatsapp: Boolean(document.getElementById('est-send-wa')?.checked),
+        customer: {
+          name,
+          phone,
+          address: document.getElementById('est-cust-address')?.value.trim() || 'Hyderabad, Telangana',
+          gstin: document.getElementById('est-cust-gstin')?.value.trim() || ''
+        },
+        items: [{
+          description: desc,
+          qty,
+          unit: document.getElementById('est-item-unit')?.value.trim() || 'SQFT',
+          rate
+        }],
+        terms: termsRaw.split('\n').map(s => s.trim()).filter(Boolean)
+      })
+    });
+    const d = await res.json();
+    if (!d.success) return alert(d.error || 'Failed to create document');
+    if (box) {
+      box.style.display = 'block';
+      box.innerHTML = `
+        <div><strong>Created in gcm.enterprises:</strong> <code>${escapeHtml(d.doc_id)}</code> &bull; Grand Total: <strong>₹${Number(d.grand_total || 0).toLocaleString('en-IN')}</strong> ${d.is_gst ? '(Incl. GST)' : '(Cash Bill)'}</div>
+        ${d.part_payment_amount > 0 ? `<div>Part Paid: ₹${Number(d.part_payment_amount).toLocaleString('en-IN')} &bull; Balance Due: <strong>₹${Number(d.balance_due).toLocaleString('en-IN')}</strong></div>` : ''}
+        <div>WhatsApp Status: <strong>${d.whatsapp_sent ? 'Sent Successfully' : (d.whatsapp_error || 'Not Sent')}</strong></div>
+        <div style="margin-top:6px;"><a href="${escapeHtml(d.view_url)}" target="_blank" style="color:#059669; font-weight:700;">View Official Document</a> &bull; <a href="${escapeHtml(d.pdf_url)}" target="_blank" style="color:#2563eb; font-weight:700;">Print / PDF</a></div>
+      `;
+    }
+    loadGcmDocsReference();
+  } finally {
+    if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fab fa-whatsapp"></i> Create in gcm.enterprises &amp; Share'; }
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  setTimeout(() => {
+    if (typeof loadAiDoubtsQueue === 'function') loadAiDoubtsQueue();
+  }, 1200);
+});
