@@ -12,37 +12,42 @@ import { Router } from 'express';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { db } from '../db/database.js';
 import { knowledgeEngine } from '../ai/knowledge-engine.js';
 import { getAgentPerformanceSummary, getAgentLogs } from '../ai/agent-audit-service.js';
 import { sendWhatsAppMessage, formatPhoneNumber } from '../whatsapp/whatsapp-client.js';
 import { broadcastWhatsAppEvent } from './whatsapp-routes.js';
 import { logLeadActivity } from '../crm/lead-service.js';
+import { requireRole, getEffectiveTenantId } from '../middleware/auth.js';
 
 export const adminRouter = Router();
 
 // ── 1. Master System Stats ───────────────────────────────────────────────────
 adminRouter.get('/stats', (req, res) => {
   try {
-    const totalLeads = (db.prepare('SELECT COUNT(*) as count FROM leads').get() as any)?.count || 0;
-    const activeConversations = (db.prepare('SELECT COUNT(*) as count FROM conversations').get() as any)?.count || 0;
-    const quotationsSent = (db.prepare('SELECT COUNT(*) as count FROM quotations').get() as any)?.count || 0;
+    const t = getEffectiveTenantId(req, req.query.websiteId as string);
+    const totalLeads = (db.prepare('SELECT COUNT(*) as count FROM leads WHERE (? IS NULL OR website_id = ?)').get(t, t) as any)?.count || 0;
+    const activeConversations = (db.prepare('SELECT COUNT(*) as count FROM conversations WHERE (? IS NULL OR website_id = ?)').get(t, t) as any)?.count || 0;
+    const quotationsSent = (db.prepare('SELECT COUNT(*) as count FROM quotations WHERE (? IS NULL OR website_id = ?)').get(t, t) as any)?.count || 0;
     const pendingApprovals = (db.prepare("SELECT COUNT(*) as count FROM owner_approvals WHERE status = 'PENDING'").get() as any)?.count || 0;
-    const pipelineValue = (db.prepare("SELECT SUM(grand_total) as total FROM quotations WHERE status != 'REJECTED'").get() as any)?.total || 0;
+    const pipelineValue = (db.prepare("SELECT SUM(grand_total) as total FROM quotations WHERE status != 'REJECTED' AND (? IS NULL OR website_id = ?)").get(t, t) as any)?.total || 0;
 
     const leadsByStage = db.prepare(`
       SELECT stage, COUNT(*) as count 
       FROM leads 
+      WHERE (? IS NULL OR website_id = ?)
       GROUP BY stage
-    `).all();
+    `).all(t, t);
 
     const recentLeads = db.prepare(`
       SELECT l.*, w.brand_name 
       FROM leads l 
       LEFT JOIN websites w ON l.website_id = w.id 
+      WHERE (? IS NULL OR l.website_id = ?)
       ORDER BY l.created_at DESC 
       LIMIT 8
-    `).all();
+    `).all(t, t);
 
     res.json({
       success: true,
@@ -62,14 +67,14 @@ adminRouter.get('/stats', (req, res) => {
 });
 
 // ── 2. Meta Cloud API Connection Module ──────────────────────────────────────
-adminRouter.get('/meta/connections', (req, res) => {
+adminRouter.get('/meta/connections', requireRole(['SUPER_ADMIN', 'TENANT_ADMIN']), (req, res) => {
   try {
-    const connections = db.prepare('SELECT * FROM whatsapp_connections ORDER BY is_default DESC, created_at ASC').all();
+    const connections = db.prepare('SELECT id, phone_number, display_name, phone_number_id, waba_id, quality_rating, status, is_default, created_at FROM whatsapp_connections ORDER BY is_default DESC, created_at ASC').all();
     res.json({
       success: true,
       connections,
       webhookEndpoint: 'https://chatgcm.in/api/whatsapp/webhook',
-      verifyToken: process.env.WHATSAPP_VERIFY_TOKEN || 'gcm_whatsapp_verify_2026',
+      verifyTokenConfigured: Boolean((process.env.WHATSAPP_VERIFY_TOKEN || '').trim()),
       activeStreamUrl: 'https://chatgcm.in/api/whatsapp/stream'
     });
   } catch (error: any) {
@@ -77,7 +82,7 @@ adminRouter.get('/meta/connections', (req, res) => {
   }
 });
 
-adminRouter.post('/meta/connections', (req, res) => {
+adminRouter.post('/meta/connections', requireRole(['SUPER_ADMIN', 'TENANT_ADMIN']), (req, res) => {
   try {
     const { phoneNumber, displayName, phoneNumberId, wabaId, accessToken, webhookVerifyToken } = req.body;
     if (!phoneNumber || !phoneNumberId || !wabaId) {
@@ -88,7 +93,7 @@ adminRouter.post('/meta/connections', (req, res) => {
     db.prepare(`
       INSERT INTO whatsapp_connections (id, phone_number, display_name, phone_number_id, waba_id, access_token, webhook_verify_token, quality_rating, status, is_default)
       VALUES (?, ?, ?, ?, ?, ?, ?, 'GREEN', 'CONNECTED', 0)
-    `).run(id, phoneNumber, displayName || phoneNumber, phoneNumberId, wabaId, accessToken || null, webhookVerifyToken || 'gcm_whatsapp_verify_2026');
+    `).run(id, phoneNumber, displayName || phoneNumber, phoneNumberId, wabaId, accessToken || null, webhookVerifyToken || null);
 
     res.json({ success: true, message: 'WhatsApp Business connection added.', connectionId: id });
   } catch (error: any) {
@@ -542,7 +547,7 @@ adminRouter.get('/pricing/matrix', (req, res) => {
   }
 });
 
-adminRouter.post('/pricing/update', (req, res) => {
+adminRouter.post('/pricing/update', requireRole(['SUPER_ADMIN']), (req, res) => {
   try {
     const { productId, tenantId = 'ALL', field, newValue, changedBy = 'ADMIN_USER', effectiveFrom } = req.body;
     if (!productId || !field || newValue === undefined) {
@@ -643,7 +648,7 @@ adminRouter.get('/pricing/history', (req, res) => {
   }
 });
 
-adminRouter.post('/pricing/rollback', (req, res) => {
+adminRouter.post('/pricing/rollback', requireRole(['SUPER_ADMIN']), (req, res) => {
   try {
     const { auditId, revertedBy = 'ADMIN_ROLLBACK' } = req.body;
     if (!auditId) {
@@ -693,7 +698,7 @@ adminRouter.post('/pricing/rollback', (req, res) => {
   }
 });
 
-adminRouter.post('/pricing/tenant-override', (req, res) => {
+adminRouter.post('/pricing/tenant-override', requireRole(['SUPER_ADMIN']), (req, res) => {
   try {
     const { tenantId, productId, overrideRate, gstPct, notes, effectiveFrom } = req.body;
     if (!tenantId || !productId || overrideRate === undefined) {
@@ -714,6 +719,142 @@ adminRouter.post('/pricing/tenant-override', (req, res) => {
     `).run(overrideId, tenantId, productId, overrideRate, gstPct ?? null, effDate, notes || null);
 
     res.json({ success: true, message: `Tenant override set for ${tenantId}`, overrideId });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// ── 10. Development & Deployment Monitor (Read-Only, Sanitized, Live Identity) ──
+adminRouter.get('/dev-monitor', requireRole(['SUPER_ADMIN', 'TENANT_ADMIN', 'AUDITOR']), (_req, res) => {
+  try {
+    const rootDir = process.cwd();
+    const safeExecGit = (args: string[]): string | null => {
+      try {
+        if (!fs.existsSync(path.join(rootDir, '.git'))) return null;
+        return execFileSync('git', args, { cwd: rootDir, encoding: 'utf8', timeout: 3000 }).trim();
+      } catch {
+        return null;
+      }
+    };
+    const readJsonSafe = (relPath: string): any | null => {
+      try {
+        const full = path.join(rootDir, relPath);
+        if (!fs.existsSync(full)) return null;
+        return JSON.parse(fs.readFileSync(full, 'utf8'));
+      } catch {
+        return null;
+      }
+    };
+
+    const buildManifest = readJsonSafe('artifacts/build-manifest.json');
+    const pkg = readJsonSafe('package.json');
+    const regressionReport = readJsonSafe('artifacts/regression-report.json');
+    const tracker = readJsonSafe('docs/MASTER_ISSUE_AND_REQUIREMENTS_TRACKER.json');
+
+    const gitBranch = safeExecGit(['rev-parse', '--abbrev-ref', 'HEAD']) || buildManifest?.branch || null;
+    const gitCommitSha = safeExecGit(['rev-parse', 'HEAD']) || process.env.GITHUB_SHA || buildManifest?.commitSha || null;
+    const mainCommitSha = safeExecGit(['rev-parse', 'origin/main']) || safeExecGit(['rev-parse', 'main']) || null;
+    const gitDirtyRaw = safeExecGit(['status', '--porcelain']);
+    const uncommittedCount = gitDirtyRaw === null ? null : (gitDirtyRaw ? gitDirtyRaw.split('\n').filter(Boolean).length : 0);
+    const unpushedRaw = safeExecGit(['rev-list', '--count', '@{u}..HEAD']);
+    const unpushedCount = unpushedRaw !== null ? Number(unpushedRaw) : null;
+
+    let androidVersionName: string | null = null;
+    let androidVersionCode: number | null = null;
+    try {
+      const gradlePath = path.join(rootDir, 'android/app/build.gradle.kts');
+      if (fs.existsSync(gradlePath)) {
+        const gradleTxt = fs.readFileSync(gradlePath, 'utf8');
+        androidVersionName = gradleTxt.match(/versionName\s*=\s*"([^"]+)"/)?.[1] || null;
+        const vc = gradleTxt.match(/versionCode\s*=\s*(\d+)/)?.[1];
+        androidVersionCode = vc ? Number(vc) : null;
+      }
+    } catch {}
+
+    let androidChecksum: string | null = null;
+    try {
+      const csumPath = path.join(rootDir, 'artifacts/android-apk-sha256.txt');
+      if (fs.existsSync(csumPath)) {
+        androidChecksum = fs.readFileSync(csumPath, 'utf8').trim().split(/\s+/)[0] || null;
+      }
+    } catch {}
+
+    let dbHealthy = false;
+    let dbTableCount = 0;
+    try {
+      const ok = db.prepare('SELECT 1 as ok').get() as any;
+      dbHealthy = ok?.ok === 1;
+      dbTableCount = (db.prepare("SELECT COUNT(*) as c FROM sqlite_master WHERE type='table'").get() as any)?.c || 0;
+    } catch {}
+
+    let latestWorker: any = null;
+    try {
+      const hasWorkerTbl = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='worker_execution_history'").get();
+      if (hasWorkerTbl) {
+        latestWorker = db.prepare('SELECT id, trigger_type, status, completed_at FROM worker_execution_history ORDER BY id DESC LIMIT 1').get() || null;
+      }
+    } catch {}
+
+    const trackerItems: any[] = Array.isArray(tracker?.items) ? tracker.items : [];
+    const trackerCounts: Record<string, number> = {};
+    for (const item of trackerItems) {
+      const st = String(item?.status || 'UNKNOWN');
+      trackerCounts[st] = (trackerCounts[st] || 0) + 1;
+    }
+
+    const stagingCommit = process.env.STAGING_COMMIT_SHA || null;
+    const productionCommit = process.env.PRODUCTION_COMMIT_SHA || null;
+
+    const indicators = {
+      backendHealth: dbHealthy ? 'GREEN' : 'RED',
+      databaseHealth: dbHealthy ? 'GREEN' : 'RED',
+      backgroundWorkerHealth: latestWorker ? (latestWorker.status === 'FAILED' ? 'RED' : 'GREEN') : 'GREY',
+      sourceSyncStatus: uncommittedCount === null ? 'GREY' : ((uncommittedCount > 0 || (unpushedCount !== null && unpushedCount > 0)) ? 'YELLOW' : 'GREEN'),
+      ciTestStatus: !regressionReport ? 'GREY' : (regressionReport.failedSuites === 0 ? 'GREEN' : 'RED'),
+      stagingStatus: stagingCommit ? (stagingCommit === gitCommitSha ? 'GREEN' : 'YELLOW') : 'GREY',
+      productionStatus: productionCommit ? (productionCommit === mainCommitSha ? 'GREEN' : 'YELLOW') : 'GREY',
+      androidReleaseStatus: androidChecksum ? 'GREEN' : (androidVersionName ? 'YELLOW' : 'GREY')
+    };
+
+    res.json({
+      success: true,
+      timestamp: new Date().toISOString(),
+      indicators,
+      versions: {
+        latestMainCommit: mainCommitSha,
+        currentBranch: gitBranch,
+        currentBranchCommit: gitCommitSha,
+        uncommittedChanges: uncommittedCount,
+        unpushedCommits: unpushedCount,
+        productionBackendCommit: productionCommit,
+        productionFrontendVersion: pkg?.version || null,
+        stagingCommit,
+        androidSourceCommit: gitCommitSha,
+        androidVersionName,
+        androidVersionCode,
+        androidReleaseChecksum: androidChecksum,
+        databaseMigrationVersion: 'sqlite-baseline-v1',
+        buildArtifactCommit: buildManifest?.commitSha || null
+      },
+      health: {
+        dbHealthy,
+        dbTableCount,
+        latestWorker
+      },
+      tests: regressionReport ? {
+        commit: regressionReport.commit,
+        timestamp: regressionReport.timestamp,
+        totalSuites: regressionReport.totalSuites,
+        passedSuites: regressionReport.passedSuites,
+        failedSuites: regressionReport.failedSuites,
+        results: regressionReport.results
+      } : null,
+      tracker: {
+        totalItems: trackerItems.length,
+        counts: trackerCounts,
+        items: trackerItems
+      }
+    });
   } catch (error: any) {
     res.status(500).json({ success: false, error: error.message });
   }

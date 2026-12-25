@@ -33,13 +33,21 @@ declare global {
   }
 }
 
+function timingSafeEqualStr(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, 'utf8');
+  const bufB = Buffer.from(b, 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
 /**
- * Extracts and verifies bearer or API key tokens
+ * Extracts and verifies bearer or API key tokens.
+ * Fails closed when ADMIN_API_KEY is unset or weak, and rejects query-string tokens by default.
  */
-export function extractAndVerifyToken(req: Request): AuthenticatedUser | null {
+export function extractAndVerifyToken(req: Request, opts?: { allowQueryToken?: boolean }): AuthenticatedUser | null {
   const authHeader = req.headers['authorization'];
   const apiKeyHeader = (req.headers['x-admin-key'] || req.headers['x-api-key']) as string | undefined;
-  const queryToken = (req.query?.token || req.query?.key) as string | undefined;
+  const queryToken = opts?.allowQueryToken ? (req.query?.token as string | undefined) : undefined;
 
   let rawToken: string | undefined;
 
@@ -55,35 +63,15 @@ export function extractAndVerifyToken(req: Request): AuthenticatedUser | null {
     return null;
   }
 
-  // 1. Environment Master Super Admin Key check
-  const envMasterKey = process.env.ADMIN_API_KEY || 'gcm_master_admin_secret_2026_secure';
-  if (rawToken === envMasterKey || (envMasterKey && envMasterKey.trim().length >= 16 && rawToken === envMasterKey.trim())) {
+  // 1. Environment Master Super Admin Key check (fail-closed: must be configured & >= 32 chars; never via query string)
+  const envMasterKey = (process.env.ADMIN_API_KEY || '').trim();
+  if (!queryToken && envMasterKey.length >= 32 && timingSafeEqualStr(rawToken, envMasterKey)) {
     return {
       id: 'SUPER_ADMIN_MASTER',
       username: 'master_admin',
       role: 'SUPER_ADMIN',
       tenantId: null,
       displayName: 'Managing Director / Owner (Gopichand)'
-    };
-  }
-
-  // 1B. Staff fallback session tokens
-  if (rawToken === 'GCM_TOKEN_VENKATESH_COMMERCIAL') {
-    return {
-      id: 'usr_staff_venkatesh',
-      username: 'venkatesh',
-      role: 'SALES_MANAGER',
-      tenantId: null,
-      displayName: 'Venkatesh (Technical Consultant)'
-    };
-  }
-  if (rawToken === 'GCM_TOKEN_RAMESH_FIELD') {
-    return {
-      id: 'usr_staff_ramesh',
-      username: 'ramesh',
-      role: 'SALES_AGENT',
-      tenantId: null,
-      displayName: 'Ramesh (Field Engineer)'
     };
   }
 
@@ -181,7 +169,7 @@ export function requireRole(allowedRoles: UserRole[]) {
 }
 
 /**
- * Enforces strict multi-tenant data isolation
+ * Enforces strict multi-tenant data isolation (fail-closed for non-SUPER_ADMIN without tenantId)
  */
 export function requireTenantScope(req: Request, res: Response, next: NextFunction): void {
   if (!req.user) {
@@ -195,17 +183,37 @@ export function requireTenantScope(req: Request, res: Response, next: NextFuncti
     return;
   }
 
-  // For tenant-restricted roles, verify target matches assigned tenant
-  if (req.user.tenantId) {
-    const targetTenant = req.params.tenantId || req.params.websiteId || req.query.websiteId || req.query.tenantId || req.body?.websiteId || req.body?.tenantId;
-    if (targetTenant && targetTenant !== req.user.tenantId) {
-      res.status(403).json({
-        success: false,
-        error: `Forbidden: Cross-tenant access denied. User restricted to tenant '${req.user.tenantId}'.`
-      });
-      return;
-    }
+  // Non-super-admin users must have a bound server-side tenantId
+  if (!req.user.tenantId) {
+    res.status(403).json({
+      success: false,
+      error: 'Forbidden: Account is not bound to an authorized tenant.'
+    });
+    return;
+  }
+
+  const headerWebsiteId = req.headers['x-website-id'] as string | undefined;
+  const targetTenant = req.params.tenantId || req.params.websiteId || req.query.websiteId || req.query.tenantId || req.body?.websiteId || req.body?.tenantId || headerWebsiteId;
+  if (targetTenant && String(targetTenant) !== req.user.tenantId) {
+    res.status(403).json({
+      success: false,
+      error: `Forbidden: Cross-tenant access denied. User restricted to tenant '${req.user.tenantId}'.`
+    });
+    return;
   }
 
   next();
+}
+
+/**
+ * Returns the authenticated server-side tenant scope for SQL filtering.
+ * SUPER_ADMIN may optionally filter by a requested tenantId or see all (null).
+ * Non-SUPER_ADMIN always receives their bound req.user.tenantId.
+ */
+export function getEffectiveTenantId(req: Request, requestedTenantId?: string | null): string | null {
+  if (!req.user) return '__UNAUTHENTICATED__';
+  if (req.user.role === 'SUPER_ADMIN') {
+    return requestedTenantId ? String(requestedTenantId) : null;
+  }
+  return req.user.tenantId || '__UNBOUND_TENANT__';
 }

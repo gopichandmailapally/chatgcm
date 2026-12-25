@@ -80,12 +80,16 @@ export function ensureOtpSessionTables() {
     try { db.exec(col); } catch {}
   }
 
-  // Seed default credentials if empty
+  // Provision initial owner ONLY when explicit INITIAL_OWNER_PASSWORD env var is set (fail closed, never seed hardcoded defaults)
   const cnt = (db.prepare("SELECT COUNT(*) as c FROM admin_credentials").get() as any)?.c || 0;
   if (cnt === 0) {
-    const ins = db.prepare(`INSERT OR IGNORE INTO admin_credentials (username, password_hash, role, user_id, display_name) VALUES (?, ?, ?, ?, ?)`);
-    ins.run('gopichand', hashPassword('Gcm@2026#Admin'), 'SUPER_ADMIN', 'usr_owner_gopichand', 'Gopichand (Master Admin / Owner)');
-    ins.run('ramesh', hashPassword('Gcm@Ramesh2026'), 'SALES_AGENT', 'usr_staff_ramesh', 'Ramesh (Field Engineer)');
+    const initPass = (process.env.INITIAL_OWNER_PASSWORD || '').trim();
+    if (initPass.length >= 12) {
+      const ins = db.prepare(`INSERT OR IGNORE INTO admin_credentials (username, password_hash, role, user_id, display_name) VALUES (?, ?, ?, ?, ?)`);
+      ins.run('gopichand', hashPassword(initPass), 'SUPER_ADMIN', 'usr_owner_gopichand', 'Gopichand (Master Admin / Owner)');
+    } else {
+      console.warn('⚠️ [Auth] admin_credentials is empty and INITIAL_OWNER_PASSWORD (>=12 chars) is not set; password login fails closed until provisioned.');
+    }
   }
 }
 
@@ -209,22 +213,25 @@ export function verifyAdminSessionToken(rawToken: string) {
 
 export function validateCredentials(username: string, password: string) {
   ensureOtpSessionTables();
-  const masterKey = process.env.ADMIN_API_KEY || 'gcm_master_admin_secret_2026_secure';
+  const masterKey = (process.env.ADMIN_API_KEY || '').trim();
   const cleanUser = String(username || '').trim().toLowerCase();
   const cleanPass = String(password || '').trim();
 
-  if (cleanUser === masterKey || cleanPass === masterKey) {
-    return { id: 'usr_owner_gopichand', username: 'gopichand', role: 'SUPER_ADMIN', displayName: 'Gopichand (Master Admin / Owner)' };
+  if (masterKey.length >= 32) {
+    const userBuf = Buffer.from(cleanUser, 'utf8');
+    const passBuf = Buffer.from(cleanPass, 'utf8');
+    const keyBuf = Buffer.from(masterKey, 'utf8');
+    const userMatches = userBuf.length === keyBuf.length && crypto.timingSafeEqual(userBuf, keyBuf);
+    const passMatches = passBuf.length === keyBuf.length && crypto.timingSafeEqual(passBuf, keyBuf);
+    if (userMatches || passMatches) {
+      return { id: 'usr_owner_gopichand', username: 'gopichand', role: 'SUPER_ADMIN', displayName: 'Gopichand (Master Admin / Owner)' };
+    }
   }
 
   const mappedUser = (cleanUser === 'admin' || cleanUser === 'owner' || cleanUser === '9912399224') ? 'gopichand' : cleanUser;
   const cred = db.prepare(`SELECT * FROM admin_credentials WHERE username = ?`).get(mappedUser) as any;
   if (cred && verifyPasswordHash(cleanPass, cred.password_hash)) {
     return { id: cred.user_id, username: cred.username, role: cred.role, displayName: cred.display_name };
-  }
-  // Legacy fallback PINs only for initial owner if password wasn't changed yet
-  if (mappedUser === 'gopichand' && (cleanPass === '99224' || cleanPass === 'gcm2026')) {
-    return { id: 'usr_owner_gopichand', username: 'gopichand', role: 'SUPER_ADMIN', displayName: 'Gopichand (Master Admin / Owner)' };
   }
   return null;
 }

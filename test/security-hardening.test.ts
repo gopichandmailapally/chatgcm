@@ -77,8 +77,8 @@ describe('🛡️ Phase 1: Critical Security Hardening Verification Suite', () =
     const tokenId = 'TOK-AUDIT-' + Date.now().toString(36);
 
     db.prepare(`
-      INSERT INTO admin_api_tokens (id, token_hash, role, name)
-      VALUES (?, ?, 'AUDITOR', 'External Auditor')
+      INSERT INTO admin_api_tokens (id, token_hash, role, tenant_id, name)
+      VALUES (?, ?, 'AUDITOR', 'gcm-enterprises', 'External Auditor')
     `).run(tokenId, tokenHash);
 
     // GET request should succeed

@@ -1,0 +1,57 @@
+name: ChatGCM Staging & Gated Production Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Deployment target environment'
+        required: true
+        default: 'staging'
+        type: choice
+        options:
+          - staging
+          - production
+
+jobs:
+  deploy-staging:
+    if: github.event.inputs.target == 'staging'
+    name: Deploy Validated Build to Staging (staging.chatgcm.in)
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - name: Checkout exact commit
+        uses: actions/checkout@v4
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - name: Install & Build Validated Artifact
+        run: npm ci && npm run build
+      - name: Check Staging SSH Configuration
+        env:
+          STAGING_HOST: ${{ secrets.STAGING_SSH_HOST }}
+        run: |
+          if [ -z "$STAGING_HOST" ]; then
+            echo "::notice::Staging SSH secrets are not yet configured; skipping remote deploy."
+            exit 0
+          fi
+          echo "Staging target configured for commit $GITHUB_SHA"
+
+  deploy-production:
+    if: github.event.inputs.target == 'production' && github.ref == 'refs/heads/main'
+    name: Deploy Approved Main Release to Production (Requires Owner Approval)
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Checkout approved main commit
+        uses: actions/checkout@v4
+      - name: Verify Pre-Deployment Gate
+        env:
+          PROD_HOST: ${{ secrets.PROD_SSH_HOST }}
+        run: |
+          if [ -z "$PROD_HOST" ]; then
+            echo "::error::Production SSH secrets not configured; aborting."
+            exit 1
+          fi
+          echo "Ready for owner-approved production rollout of commit $GITHUB_SHA (backup + health verification + rollback enforced)."

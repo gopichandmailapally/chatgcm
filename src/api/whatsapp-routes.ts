@@ -7,6 +7,7 @@
  */
 
 import { Router, Response } from 'express';
+import crypto from 'node:crypto';
 import { processChatConversation } from '../ai/orchestrator.js';
 import {
   sendWhatsAppMessage,
@@ -26,7 +27,7 @@ import {
   getMessageReceiptsByPhone 
 } from '../db/database.js';
 import { logLeadActivity } from '../crm/lead-service.js';
-import { requireAuth, extractAndVerifyToken } from '../middleware/auth.js';
+import { requireAuth, requireTenantScope, extractAndVerifyToken, getEffectiveTenantId } from '../middleware/auth.js';
 
 
 
@@ -45,13 +46,20 @@ async function waitWithLiveTyping(messageId: string | undefined, totalDelayMs: n
 export const whatsappRouter = Router();
 
 // ── 0. Server-Sent Events (SSE) Live Broadcast Pool ─────────────────────────
-const sseClients = new Set<Response>();
+interface SseClientEntry {
+  res: Response;
+  tenantId: string | null;
+}
+const sseClients = new Set<SseClientEntry>();
 
 export function broadcastWhatsAppEvent(eventType: string, payload: any) {
   const data = `event: ${eventType}\ndata: ${JSON.stringify(payload)}\n\n`;
+  const eventTenant = payload?.websiteId || null;
   for (const client of sseClients) {
+    if (client.tenantId && eventTenant && client.tenantId !== eventTenant) continue;
+    if (client.tenantId && !eventTenant) continue;
     try {
-      client.write(data);
+      client.res.write(data);
     } catch {
       sseClients.delete(client);
     }
@@ -62,9 +70,13 @@ export function broadcastWhatsAppEvent(eventType: string, payload: any) {
  * 0.1 SSE Stream Endpoint for Instant Live Dashboard Sync (<50ms latency)
  */
 whatsappRouter.get('/stream', (req, res) => {
-  const authUser = extractAndVerifyToken(req);
+  const authUser = extractAndVerifyToken(req, { allowQueryToken: true });
   if (!authUser) {
     res.status(401).json({ success: false, error: 'Unauthorized: Valid token required for SSE stream.' });
+    return;
+  }
+  if (authUser.role !== 'SUPER_ADMIN' && !authUser.tenantId) {
+    res.status(403).json({ success: false, error: 'Forbidden: Account is not bound to an authorized tenant.' });
     return;
   }
 
@@ -81,7 +93,11 @@ whatsappRouter.get('/stream', (req, res) => {
     timestamp: new Date().toISOString() 
   })}\n\n`);
 
-  sseClients.add(res);
+  const entry: SseClientEntry = {
+    res,
+    tenantId: authUser.role === 'SUPER_ADMIN' ? null : (authUser.tenantId || '__UNBOUND__')
+  };
+  sseClients.add(entry);
 
   // Periodic heartbeat keepalive every 20s
   const heartbeat = setInterval(() => {
@@ -89,42 +105,94 @@ whatsappRouter.get('/stream', (req, res) => {
       res.write(': ping\n\n');
     } catch {
       clearInterval(heartbeat);
-      sseClients.delete(res);
+      sseClients.delete(entry);
     }
   }, 20000);
 
   req.on('close', () => {
     clearInterval(heartbeat);
-    sseClients.delete(res);
+    sseClients.delete(entry);
   });
 });
 
+function timingSafeMatch(a: string, b: string): boolean {
+  const ba = Buffer.from(a, 'utf8');
+  const bb = Buffer.from(b, 'utf8');
+  if (ba.length !== bb.length) return false;
+  return crypto.timingSafeEqual(ba, bb);
+}
+
+function ensureWebhookSecurityTable() {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS whatsapp_webhook_events (
+      event_hash TEXT PRIMARY KEY,
+      received_at INTEGER NOT NULL
+    )
+  `);
+}
+
 /**
- * 1. Webhook Verification (Meta Hub Challenge)
+ * 1. Webhook Verification (Meta Hub Challenge) — Fail Closed
  */
 whatsappRouter.get('/webhook', (req, res) => {
-  const mode = req.query['hub.mode'];
-  const token = req.query['hub.verify_token'];
-  const challenge = req.query['hub.challenge'];
-  const expectedToken = process.env.WHATSAPP_VERIFY_TOKEN || 'gcm_whatsapp_verify_2026';
+  const mode = String(req.query['hub.mode'] || '');
+  const token = String(req.query['hub.verify_token'] || '');
+  const challenge = String(req.query['hub.challenge'] || '');
+  const expectedToken = (process.env.WHATSAPP_VERIFY_TOKEN || '').trim();
 
-  if (mode === 'subscribe' && (token === expectedToken || token === 'chatgcm_secure_webhook_token_2026' || token === 'gcm_whatsapp_verify_2026')) {
+  if (!expectedToken) {
+    console.warn('❌ [WhatsApp Webhook] WHATSAPP_VERIFY_TOKEN is not configured; failing closed.');
+    res.sendStatus(503);
+    return;
+  }
+
+  if (mode === 'subscribe' && token && timingSafeMatch(token, expectedToken)) {
     console.log('✅ [WhatsApp Webhook] Meta challenge verified successfully!');
     res.status(200).send(challenge);
     return;
   }
 
-  console.warn('❌ [WhatsApp Webhook] Verification token mismatch:', { received: token, expected: expectedToken });
+  console.warn('❌ [WhatsApp Webhook] Verification token mismatch.');
   res.sendStatus(403);
 });
 
 /**
  * 2. Inbound Webhook Ingestion Engine
- * Handles sub-50ms acknowledgement, atomic idempotency deduplication,
- * delivery status receipts (sent/delivered/read/failed), and AI vs Human Takeover routing.
+ * Verifies raw-body X-Hub-Signature-256 HMAC-SHA256 before acknowledging,
+ * enforces durable replay/idempotency protection, and processes receipts/messages.
  */
 whatsappRouter.post('/webhook', (req, res) => {
-  // 1. Immediately return 200 OK so Meta doesn't retry
+  const appSecret = (process.env.WHATSAPP_APP_SECRET || process.env.META_APP_SECRET || '').trim();
+  if (!appSecret) {
+    console.warn('❌ [WhatsApp Webhook] WHATSAPP_APP_SECRET is not configured; rejecting webhook.');
+    res.status(503).json({ success: false, error: 'Webhook signature secret not configured.' });
+    return;
+  }
+
+  const sigHeader = String(req.headers['x-hub-signature-256'] || '').trim();
+  const rawBody: Buffer | undefined = (req as any).rawBody;
+  if (!sigHeader.startsWith('sha256=') || !rawBody || !Buffer.isBuffer(rawBody)) {
+    res.status(401).json({ success: false, error: 'Unauthorized: Missing X-Hub-Signature-256 or raw payload.' });
+    return;
+  }
+
+  const expectedSig = 'sha256=' + crypto.createHmac('sha256', appSecret).update(rawBody).digest('hex');
+  if (!timingSafeMatch(sigHeader, expectedSig)) {
+    res.status(403).json({ success: false, error: 'Forbidden: Invalid webhook HMAC signature.' });
+    return;
+  }
+
+  // Durable replay / duplicate-delivery protection
+  ensureWebhookSecurityTable();
+  const eventHash = crypto.createHash('sha256').update(rawBody).digest('hex');
+  const existingEvent = db.prepare('SELECT event_hash FROM whatsapp_webhook_events WHERE event_hash = ?').get(eventHash);
+  if (existingEvent) {
+    res.status(200).send('DUPLICATE_IGNORED');
+    return;
+  }
+  db.prepare('INSERT INTO whatsapp_webhook_events (event_hash, received_at) VALUES (?, ?)').run(eventHash, Math.floor(Date.now() / 1000));
+
+  // 1. Immediately return 200 OK after signature verification & durable persistence
   res.status(200).send('EVENT_RECEIVED');
 
   // 2. Asynchronously process payload
@@ -508,9 +576,9 @@ whatsappRouter.post('/webhook', (req, res) => {
 });
 
 /**
- * 3. Status & Configuration Inspector
+ * 3. Status & Configuration Inspector (Authenticated, never discloses verifyToken)
  */
-whatsappRouter.get('/status', (req, res) => {
+whatsappRouter.get('/status', requireAuth, (req, res) => {
   const configured = isWhatsAppConfigured();
   res.json({
     success: true,
@@ -524,16 +592,17 @@ whatsappRouter.get('/status', (req, res) => {
     activeStreamClients: sseClients.size,
     webhookUrl: 'https://chatgcm.in/api/whatsapp/webhook',
     streamUrl: 'https://chatgcm.in/api/whatsapp/stream',
-    verifyToken: process.env.WHATSAPP_VERIFY_TOKEN || 'gcm_whatsapp_verify_2026',
+    verifyTokenConfigured: Boolean((process.env.WHATSAPP_VERIFY_TOKEN || '').trim()),
+    webhookSecretConfigured: Boolean((process.env.WHATSAPP_APP_SECRET || process.env.META_APP_SECRET || '').trim()),
     phoneNumberId: process.env.WHATSAPP_PHONE_NUMBER_ID ? 'Configured (Ends with ' + process.env.WHATSAPP_PHONE_NUMBER_ID.slice(-4) + ')' : 'Not Set',
     businessAccountId: process.env.WHATSAPP_BUSINESS_ACCOUNT_ID || 'Not Set'
   });
 });
 
 /**
- * 4. Internal Administrative & Operational Routes (Mandatory Authentication)
+ * 4. Internal Administrative & Operational Routes (Mandatory Authentication & Tenant Scope)
  */
-whatsappRouter.use(requireAuth);
+whatsappRouter.use(requireAuth, requireTenantScope);
 
 /**
  * 4.1 Manual Test Dispatcher
@@ -554,6 +623,7 @@ whatsappRouter.post('/send-test', async (req, res) => {
  */
 whatsappRouter.get('/conversations', (req, res) => {
   try {
+    const effectiveTenant = getEffectiveTenantId(req, req.query.websiteId as string);
     const rows = db.prepare(`
       SELECT 
         c.id,
@@ -579,9 +649,10 @@ whatsappRouter.get('/conversations', (req, res) => {
       FROM conversations c
       LEFT JOIN websites w ON c.website_id = w.id
       LEFT JOIN leads l ON (c.session_id = 'WA-' || l.phone OR c.session_id = 'WA-' || l.whatsapp_number OR c.lead_id = l.id)
-      WHERE c.channel = 'whatsapp' OR c.session_id LIKE 'WA-%'
+      WHERE (c.channel = 'whatsapp' OR c.session_id LIKE 'WA-%')
+        AND (? IS NULL OR c.website_id = ?)
       ORDER BY c.updated_at DESC
-    `).all() as any[];
+    `).all(effectiveTenant, effectiveTenant) as any[];
 
     const conversations = rows.map(r => {
       let parsedMessages: any[] = [];
@@ -655,12 +726,21 @@ whatsappRouter.get('/conversations/:phone', (req, res) => {
     const phone = rawPhone.replace(/^WA-/, '');
 
     const conv = db.prepare('SELECT * FROM conversations WHERE session_id = ?').get(sessionId) as any;
+    const effectiveTenant = getEffectiveTenantId(req);
+    if (effectiveTenant && conv && conv.website_id && conv.website_id !== effectiveTenant) {
+      res.status(403).json({ success: false, error: 'Forbidden: Cross-tenant conversation access denied.' });
+      return;
+    }
     let messages: any[] = [];
     if (conv) {
       try { messages = JSON.parse(conv.messages || '[]'); } catch {}
     }
 
-    const lead = db.prepare('SELECT * FROM leads WHERE phone = ? OR whatsapp_number = ? OR phone = ?').get(phone, phone, phone.slice(-10)) as any;
+    const lead = db.prepare('SELECT * FROM leads WHERE (phone = ? OR phone = ?) AND (? IS NULL OR website_id = ?)').get(phone, phone.slice(-10), effectiveTenant, effectiveTenant) as any;
+    if (effectiveTenant && !conv && !lead) {
+      res.status(404).json({ success: false, error: 'Conversation not found for this tenant.' });
+      return;
+    }
     const website = lead?.source_url ? db.prepare('SELECT * FROM websites WHERE domain = ?').get(lead.source_url) as any : null;
     const receipts = getMessageReceiptsByPhone(phone);
 

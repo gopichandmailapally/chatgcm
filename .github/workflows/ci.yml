@@ -1,0 +1,137 @@
+name: ChatGCM CI — Security, Regression & Build Verification
+
+on:
+  push:
+    branches:
+      - main
+      - 'fix/**'
+      - 'feat/**'
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend-and-widget-ci:
+    name: Backend TypeCheck, Security & Regression Suite
+    runs-on: ubuntu-latest
+    env:
+      NODE_ENV: test
+      ADMIN_API_KEY: CI_TestMasterAdminKey_AtLeast32Chars_9876543210
+      DOCUMENT_SIGNING_SECRET: CI_TestDocSigningSecret_32Chars_123456
+      WHATSAPP_VERIFY_TOKEN: ci_wa_verify_secret_token_999
+      WHATSAPP_APP_SECRET: ci_wa_app_secret_hmac_999
+
+    steps:
+      - name: Checkout exact Git commit
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript compilation & type checking
+        run: npm run build
+
+      - name: Secret & Dependency Scan
+        run: |
+          if git grep -nE "gcm_master_admin_secret_2026_secure|GCM_TOKEN_VENKATESH|GCM_TOKEN_RAMESH|Gcm@2026#Admin|Gcm@Ramesh2026|gcm_whatsapp_verify_2026|chatgcm_secure_webhook_token_2026" src/; then
+            echo "::error::Hardcoded legacy credential detected in src/"
+            exit 1
+          fi
+          npm audit --audit-level=high || true
+          echo "Secret scan clean on commit $GITHUB_SHA"
+
+      - name: Run Unified Regression & Browser E2E Suite
+        run: npm test
+
+      - name: Generate Build Manifest
+        if: always()
+        run: |
+          mkdir -p artifacts
+          node -e "
+            const fs = require('fs');
+            const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+            fs.writeFileSync('artifacts/build-manifest.json', JSON.stringify({
+              commitSha: process.env.GITHUB_SHA,
+              branch: process.env.GITHUB_REF_NAME,
+              version: pkg.version,
+              nodeVersion: process.version,
+              builtAt: new Date().toISOString()
+            }, null, 2));
+          "
+
+      - name: Upload Test & Build Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chatgcm-ci-artifacts-${{ github.sha }}
+          path: |
+            artifacts/regression-report.json
+            artifacts/build-manifest.json
+          retention-days: 30
+
+  android-build-check:
+    name: Android Clean Build, Unit Tests & Lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout exact Git commit
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install Android SDK 36 Platform & Build Tools
+        run: |
+          SDKMGR="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMGR" --licenses >/dev/null 2>&1 || true
+          "$SDKMGR" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Build Debug APK & Run Unit Tests
+        working-directory: android
+        run: |
+          set -o pipefail
+          chmod +x ./gradlew
+          mkdir -p ../artifacts
+          ./gradlew assembleDebug testDebugUnitTest --no-daemon --console=plain 2>&1 | tee ../artifacts/android-gradle.log
+
+      - name: Run Android Lint (Non-blocking Report)
+        if: always()
+        working-directory: android
+        run: ./gradlew lintDebug --no-daemon --stacktrace || true
+
+      - name: Generate APK Checksum
+        if: success()
+        working-directory: android
+        run: |
+          mkdir -p ../artifacts
+          find app/build/outputs/apk/debug -name "*.apk" -exec sha256sum {} + > ../artifacts/android-apk-sha256.txt
+          cat ../artifacts/android-apk-sha256.txt
+
+      - name: Upload Android Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chatgcm-android-${{ github.sha }}
+          path: |
+            artifacts/android-apk-sha256.txt
+            artifacts/android-gradle.log
+            android/app/build/outputs/apk/debug/*.apk
+            android/app/build/reports/lint-results-debug.html
+          retention-days: 30

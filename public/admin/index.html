@@ -133,6 +133,9 @@
         <button class="nav-item" data-tab="implementation-status" onclick="if(typeof loadImplementationStatusPage==='function') loadImplementationStatusPage();">
           <i class="fas fa-clipboard-check" style="color:#6366f1;"></i> Implementation &amp; Status
         </button>
+        <button class="nav-item" data-tab="dev-monitor" onclick="if(typeof loadDevMonitorPage==='function') loadDevMonitorPage();">
+          <i class="fas fa-code-branch" style="color:#0ea5e9;"></i> Dev &amp; Deploy Monitor
+        </button>
         <a href="https://gcm.enterprises/admin/documents.php" target="_blank" class="nav-item" style="display:none;">GCM Corporate ERP</a>
       </nav>
 
@@ -1927,6 +1930,18 @@
           <button type="button" class="btn btn-primary" onclick="loadSystemHealthPage()"><i class="fas fa-sync"></i> Refresh Health</button>
         </div>
         <div id="sys-health-body" style="display:grid; gap:14px;">Loading real system health...</div>
+      </section>
+
+      <!-- DEVELOPMENT & DEPLOYMENT MONITOR PAGE -->
+      <section id="tab-dev-monitor" class="tab-panel">
+        <div class="section-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+          <div>
+            <h2 style="margin:0; font-size:20px; color:#0f172a;"><i class="fas fa-code-branch" style="color:#0ea5e9;"></i> Development &amp; Deployment Monitor</h2>
+            <p style="margin:4px 0 0; font-size:13px; color:#475569;">Read-only live GitHub, CI/CD, build, Android, database, and issue tracker reconciliation (derived dynamically; never hardcoded).</p>
+          </div>
+          <button type="button" class="btn btn-primary" onclick="loadDevMonitorPage()"><i class="fas fa-sync"></i> Refresh Monitor</button>
+        </div>
+        <div id="dev-monitor-body" style="display:grid; gap:14px;">Loading development &amp; deployment monitor...</div>
       </section>
 
       <!-- IMPLEMENTATION & VERIFICATION STATUS PAGE -->

@@ -286,7 +286,7 @@ export function initDatabase() {
       phone_number_id TEXT NOT NULL,
       waba_id TEXT NOT NULL,
       access_token TEXT,
-      webhook_verify_token TEXT DEFAULT 'gcm_whatsapp_verify_2026',
+      webhook_verify_token TEXT DEFAULT NULL,
       quality_rating TEXT DEFAULT 'GREEN',
       status TEXT DEFAULT 'CONNECTED', -- 'CONNECTED', 'PENDING', 'DISCONNECTED'
       is_default INTEGER DEFAULT 1,
@@ -1088,7 +1088,7 @@ export function seedB2BSaaSDefaults() {
     if (connCount === 0) {
       db.prepare(`
         INSERT INTO whatsapp_connections (id, phone_number, display_name, phone_number_id, waba_id, access_token, webhook_verify_token, quality_rating, status, is_default)
-        VALUES ('CONN-GCM-MAIN', '+91 99123 99334', 'GCM Enterprises Corporate', '1007978297920797', '1105310275391818', 'Configured in .env', 'gcm_whatsapp_verify_2026', 'GREEN', 'CONNECTED', 1)
+        VALUES ('CONN-GCM-MAIN', '+91 99123 99334', 'GCM Enterprises Corporate', '1007978297920797', '1105310275391818', 'Configured in .env', NULL, 'GREEN', 'CONNECTED', 1)
       `).run();
     }
 
