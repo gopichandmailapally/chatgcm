@@ -1,0 +1,16 @@
+{
+  "executed_at": "2026-12-25T18:28:47Z",
+  "p0_findings": [
+    "F01",
+    "F02",
+    "F03",
+    "F04",
+    "F05",
+    "F06"
+  ],
+  "F01_placeholder_rejected_and_lesson_linked": true,
+  "F02_F03_fail_closed": true,
+  "F04_whatsapp_requires_wamid": true,
+  "F05_atomic_lesson_created": true,
+  "F06_android_contracts_aligned": true
+}

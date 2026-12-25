@@ -1,3 +1,4 @@
+import http from 'node:http';
 import express from 'express';
 import cors from 'cors';
 import path from 'node:path';
@@ -13,6 +14,7 @@ import { db } from './db/database.js';
 import { handleAdminLoginWithOtp, handleVerifyOtp, handleResendOtp, handleForgotRequest, handleForgotReset, handleProfileRequestOtp, handleProfileUpdatePassword, handleProfileUpdateCredentials, ensureOtpSessionTables } from './api/auth-otp-service.js';
 import { gcmAiRouter } from './api/gcm-ai-routes.js';
 import { whatsappRouter } from './api/whatsapp-routes.js';
+import { attachExotelVoiceStreamServer } from './voice/exotel-voice-stream.js';
 import { startFollowUpScheduler } from './cron/follow-up-engine.js';
 import { requireAuth, requireTenantScope } from './middleware/auth.js';
 import { seedGcmAiGovernanceDefaults } from './ai/gcm-ai-governance.js';
@@ -163,7 +165,9 @@ if (process.env.NODE_ENV !== 'test') {
 
 // 6. Start Web Server (Only in runtime mode, not during testing)
 if (process.env.NODE_ENV !== 'test') {
-  app.listen(PORT, '0.0.0.0', () => {
+  const server = http.createServer(app);
+  attachExotelVoiceStreamServer(server);
+  server.listen(PORT, '0.0.0.0', () => {
     console.log(`=======================================================`);
     console.log(`🚀 Chat GCM AI Sales Brain & Omnichannel Engine Online`);
     console.log(`📡 API Server:         http://localhost:${PORT}`);

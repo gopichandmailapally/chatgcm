@@ -1,0 +1,55 @@
+{
+  "executed_at": "2026-12-25T15:59:54.656Z",
+  "total_tests": 12,
+  "passed": 12,
+  "results": [
+    {
+      "test": "0_minutes_immediate",
+      "passed": true
+    },
+    {
+      "test": "15_minutes_scan",
+      "passed": true
+    },
+    {
+      "test": "5h_59m_no_6h_reminder",
+      "passed": true
+    },
+    {
+      "test": "resolved_before_6h",
+      "passed": true
+    },
+    {
+      "test": "6_hours_reminder",
+      "passed": true
+    },
+    {
+      "test": "resolved_after_6h",
+      "passed": true
+    },
+    {
+      "test": "23h_59m_no_24h_escalation",
+      "passed": true
+    },
+    {
+      "test": "24_hours_escalation",
+      "passed": true
+    },
+    {
+      "test": "snoozed_doubt_handling",
+      "passed": true
+    },
+    {
+      "test": "duplicate_scheduler_execution",
+      "passed": true
+    },
+    {
+      "test": "reopened_doubt_handling",
+      "passed": true
+    },
+    {
+      "test": "server_restart_recovery",
+      "passed": true
+    }
+  ]
+}

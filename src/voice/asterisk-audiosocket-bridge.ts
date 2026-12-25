@@ -15,8 +15,12 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import dotenv from 'dotenv';
 import { db } from '../db/database.js';
+import { runAutonomousPostCallReview } from '../ai/autonomous-call-trainer.js';
+import { lookupFullCallerMemory } from '../ai/caller-memory.js';
 import { simulateGcmAiPracticeTurn } from '../ai/gcm-ai-governance.js';
-import { sendWhatsAppMessage, sendWhatsAppTemplate } from '../whatsapp/whatsapp-client.js';
+import { sendWhatsAppDocument, sendWhatsAppMessage, sendWhatsAppTemplate } from '../whatsapp/whatsapp-client.js';
+import { generateOfficialEstimation } from '../crm/gcm-bridge-client.js';
+import { renderEstimationPdfFile } from '../crm/pdf-generator.js';
 
 dotenv.config({ path: '/var/www/chatgcm.in/.env' });
 
@@ -34,10 +38,108 @@ const FRAME_TYPE_UUID = 0x01;
 const FRAME_TYPE_AUDIO = 0x10;
 const FRAME_TYPE_ERROR = 0xff;
 
+const VOICE_AGENT_ROSTER = [
+  { name: 'Lalitha', gender: 'Female', voice: 'Aoede' },
+  { name: 'Ramesh', gender: 'Male', voice: 'Puck' },
+  { name: 'Swathi', gender: 'Female', voice: 'Kore' },
+  { name: 'Karthik', gender: 'Male', voice: 'Orus' },
+  { name: 'Ananya', gender: 'Female', voice: 'Leda' },
+  { name: 'Vikram', gender: 'Male', voice: 'Fenrir' },
+  { name: 'Divya', gender: 'Female', voice: 'Zephyr' },
+  { name: 'Suresh', gender: 'Male', voice: 'Charon' },
+];
+let voiceRosterCursor = 0;
+
+
+export class DualStreamRecorder {
+  public readonly sessionId: string;
+  public readonly startedAt: number;
+  private customerEvents: Array<{ offsetMs: number; pcm: Buffer }> = [];
+  private aiEvents: Array<{ offsetMs: number; pcm: Buffer }> = [];
+  public interruptions: number[] = [];
+
+  constructor(sessionId: string, startedAt = Date.now()) {
+    this.sessionId = sessionId;
+    this.startedAt = startedAt;
+  }
+
+  pushCustomer(pcm8k: Buffer, nowMs = Date.now()): void {
+    if (!pcm8k || pcm8k.length === 0) return;
+    this.customerEvents.push({ offsetMs: Math.max(0, nowMs - this.startedAt), pcm: Buffer.from(pcm8k) });
+  }
+
+  pushAi(pcm8k: Buffer, nowMs = Date.now()): void {
+    if (!pcm8k || pcm8k.length === 0) return;
+    this.aiEvents.push({ offsetMs: Math.max(0, nowMs - this.startedAt), pcm: Buffer.from(pcm8k) });
+  }
+
+  markInterruption(nowMs = Date.now()): void {
+    this.interruptions.push(Math.max(0, nowMs - this.startedAt));
+  }
+
+  private renderTrack(events: Array<{ offsetMs: number; pcm: Buffer }>, totalSamples: number): Int16Array {
+    const out = new Int16Array(totalSamples);
+    for (const ev of events) {
+      const startSample = Math.floor((ev.offsetMs * 8000) / 1000);
+      const count = Math.floor(ev.pcm.length / 2);
+      for (let i = 0; i < count && startSample + i < totalSamples; i++) {
+        out[startSample + i] = ev.pcm.readInt16LE(i * 2);
+      }
+    }
+    return out;
+  }
+
+  private encodeWav(samples: Int16Array, sr = 8000): Buffer {
+    const dataLen = samples.length * 2;
+    const buf = Buffer.alloc(44 + dataLen);
+    buf.write("RIFF", 0);
+    buf.writeUInt32LE(36 + dataLen, 4);
+    buf.write("WAVEfmt ", 8);
+    buf.writeUInt32LE(16, 16);
+    buf.writeUInt16LE(1, 20);
+    buf.writeUInt16LE(1, 22);
+    buf.writeUInt32LE(sr, 24);
+    buf.writeUInt32LE(sr * 2, 28);
+    buf.writeUInt16LE(2, 32);
+    buf.writeUInt16LE(16, 34);
+    buf.write("data", 36);
+    buf.writeUInt32LE(dataLen, 40);
+    for (let i = 0; i < samples.length; i++) {
+      buf.writeInt16LE(samples[i], 44 + i * 2);
+    }
+    return buf;
+  }
+
+  finalize(outDir = RECORDINGS_DIR): { customerFile: string; aiFile: string; combinedFile: string; durationSec: number } | null {
+    if (this.customerEvents.length === 0 && this.aiEvents.length === 0) return null;
+    fs.mkdirSync(outDir, { recursive: true });
+    let maxSamples = 8000;
+    for (const ev of [...this.customerEvents, ...this.aiEvents]) {
+      const endSample = Math.floor((ev.offsetMs * 8000) / 1000) + Math.floor(ev.pcm.length / 2);
+      if (endSample > maxSamples) maxSamples = endSample;
+    }
+    const custArr = this.renderTrack(this.customerEvents, maxSamples);
+    const aiArr = this.renderTrack(this.aiEvents, maxSamples);
+    const combArr = new Int16Array(maxSamples);
+    for (let i = 0; i < maxSamples; i++) {
+      combArr[i] = Math.max(-32768, Math.min(32767, Math.round(0.5 * (custArr[i] + aiArr[i]))));
+    }
+    const safeId = path.basename(this.sessionId).replace(/[^a-zA-Z0-9_.-]/g, "_");
+    const customerFile = `${safeId}.customer.wav`;
+    const aiFile = `${safeId}.ai.wav`;
+    const combinedFile = `${safeId}.wav`;
+    fs.writeFileSync(path.join(outDir, customerFile), this.encodeWav(custArr));
+    fs.writeFileSync(path.join(outDir, aiFile), this.encodeWav(aiArr));
+    fs.writeFileSync(path.join(outDir, combinedFile), this.encodeWav(combArr));
+    return { customerFile, aiFile, combinedFile, durationSec: Number((maxSamples / 8000).toFixed(2)) };
+  }
+}
+
 interface ActiveCallState {
   uuid: string;
   startedAt: number;
   pcmChunks: Buffer[];
+  dualRecorder?: DualStreamRecorder;
   speaking: boolean;
   silenceMs: number;
   processing: boolean;
@@ -49,6 +151,9 @@ interface ActiveCallState {
   noiseFloor: number;
   hangoverFrames: number;
   lastAgentAudioAt?: number;
+  assignedAgent?: { name: string; gender: string; voice: string };
+  callerTurnStartMs?: number;
+  agentTurnStartMs?: number;
   bargeInFrames?: number;
   lastLoudCallerAt?: number;
   transcriptHistory: string[];
@@ -124,11 +229,13 @@ function isValidPersonName(name: string): boolean {
   if (clean.length < 2 || clean.length > 36 || /\d/.test(clean)) return false;
   const words = clean.split(/\s+/).filter(Boolean);
   if (words.length === 0 || words.length > 3) return false;
-  // Reject repeated identical words like "నేను నేను"
-  if (words.length >= 2 && words[0].toLowerCase() === words[1].toLowerCase()) return false;
-  // Reject common non-name words / verbs / pronouns
-  if (/^(నేను|మీరు|అవును|కాదు|హలో|సార్|మేడం|నెట్|గ్రిల్|కొట్టేనా|ఏంటి|ఎలా|ఎక్కడ|బాల్కనీ|hello|hi|yes|no|sir|madam|net|grill|sft|rate|price|whatsapp|number)$/i.test(clean) ||
-      /(కొట్టేనా|నేను|కావాలి|చెప్పండి|పంపించండి|ఎంత|అవుతుంది)/.test(clean)) {
+  // Reject any repeated identical words anywhere in the candidate
+  const lowerWords = words.map((w) => w.toLowerCase());
+  if (new Set(lowerWords).size < lowerWords.length) return false;
+  // Reject common non-name words / verbs / pronouns / conversational filler
+  const nonNameWordRe = /^(నేను|మీరు|వాళ్ళు|అది|ఇది|అవును|కాదు|హలో|సార్|మేడం|అండి|నెట్|గ్రిల్|కొట్టేనా|కొట్టానా|ఏంటి|ఎలా|ఎక్కడ|ఎంత|బాల్కనీ|కావాలి|చెప్పండి|పంపించండి|అవుతుంది|ఉంది|లేదు|నాకు|మీకు|సరే|ఓకే|hello|hi|yes|no|okay|ok|sir|madam|net|grill|sft|rate|price|whatsapp|number|location|hyderabad)$/i;
+  if (words.some((w) => nonNameWordRe.test(w))) return false;
+  if (/(కొట్టేనా|కొట్టానా|నేను|కావాలి|చెప్పండి|పంపించండి|ఎంత|అవుతుంది|మాట్లాడ|వెళ్ళ|చేశాను|ఇస్తాను)/.test(clean)) {
     return false;
   }
   return true;
@@ -144,8 +251,8 @@ function extractCustomerName(callerText: string, lastAgentText: string): string 
     const candidate = m[1].replace(/\b(అండి|సార్|మేడం|sir|madam)\b/gi, '').trim();
     if (isValidPersonName(candidate)) return candidate;
   }
-  // Direct reply ONLY when agent explicitly asked for their name
-  if (/(పేరు|name|good\s*name)/i.test(lastAgentText) && !/\d/.test(txt) && txt.split(/\s+/).length <= 3) {
+  // Direct reply ONLY when agent explicitly asked for customer's name
+  if (/(మీ\s*పేరు|your\s*name|good\s*name|పేరు\s*తెలుసుకోవచ్చా|పేరు\s*చెప్పండి)/i.test(lastAgentText) && !/\d/.test(txt) && txt.split(/\s+/).length <= 3) {
     const candidate = txt.replace(/\b(అండి|సార్|మేడం|sir|madam|నా పేరు|నేను)\b/gi, '').trim();
     if (isValidPersonName(candidate)) return candidate;
   }
@@ -172,7 +279,7 @@ async function runSupportingWorkerForTurn(
     if (
       agentText &&
       !callState.approvalPendingForTurn &&
-      /(ఓనర్|మేనేజర్|owner|manager).*(అప్రూవల్|approval|చెక్)/i.test(agentText)
+      /(ఓనర్|మేనేజర్|owner|manager).*(అడిగి|అప్రూవల్|approval|చెక్|కన్ఫర్మ్|పంపా)/i.test(agentText)
     ) {
       callState.approvalPendingForTurn = true;
       const aprId = `APR-VOICE-${Date.now().toString(36).toUpperCase()}`;
@@ -207,8 +314,23 @@ async function runSupportingWorkerForTurn(
       .join(' ');
     const fromCaller = extractWhatsAppPhone(callerText) || extractWhatsAppPhone(recentCallerOnly);
     const fromAgent = extractWhatsAppPhone(agentText);
+    const prevCaptured = callState.capturedWhatsApp;
     if (fromCaller) callState.capturedWhatsApp = fromCaller;
     else if (fromAgent && !callState.capturedWhatsApp) callState.capturedWhatsApp = fromAgent;
+    if (callState.capturedWhatsApp && callState.capturedWhatsApp !== prevCaptured && callState.geminiWs && callState.geminiWs.readyState === 1) {
+      const mem = lookupFullCallerMemory(callState.capturedWhatsApp);
+      if (mem && !mem.startsWith('No previous')) {
+        console.log(`[SupportingWorker ${callState.uuid}] Injecting returning-caller memory for ${callState.capturedWhatsApp}`);
+        try {
+          callState.geminiWs.send(JSON.stringify({
+            clientContent: {
+              turns: [{ role: 'user', parts: [{ text: `[RETURNING CALLER MEMORY FOR ${callState.capturedWhatsApp}]:\n${mem}\nAcknowledge their previous call/quote naturally so they know we remember them!` }] }],
+              turnComplete: false
+            }
+          }));
+        } catch {}
+      }
+    }
 
     const targetPhone = callState.capturedWhatsApp;
     const recentConvo = callState.transcriptHistory.slice(-6).join(' ');
@@ -216,45 +338,181 @@ async function runSupportingWorkerForTurn(
       recentConvo
     );
 
+    // Extract structured call notes & persist to agent_call_notes + voice_call_logs whenever targetPhone is known
+    if (targetPhone) {
+      try {
+        const fullTranscript = callState.transcriptHistory.join('\n');
+        const custTurns = callState.transcriptHistory
+          .filter((l) => l.startsWith('Customer:'))
+          .map((l) => l.replace(/^Customer:\s*/, '').trim())
+          .filter((l) => l && !isNoiseTranscript(l));
+        const agentTurns = callState.transcriptHistory
+          .filter((l) => l.startsWith('Agent:'))
+          .map((l) => l.replace(/^Agent:\s*/, '').trim());
+        const measMatches = custTurns.join('\n').match(/\b\d+(?:\.\d+)?\s*(?:x|by|\*|×|బై|కి)\s*\d+(?:\.\d+)?(?:\s*(?:ft|feet|అడుగు|sft))?|\b\d+\s*SFT\b/gi) || [];
+        const specMatches = custTurns.join('\n').match(/(?:anti[- ]?bird|pigeon|balcony|cricket|sports|invisible\s*grill|cloth\s*hanger|1\.5\s*mm|2\.5\s*mm|2\.0\s*mm|hdpe|nylon|ss\s*316|యాంటీ\s*బర్డ్|పావురాల|బాల్కనీ|క్రికెట్|క్లాత్\s*హ్యాంగర్|ఇన్విజిబుల్\s*గ్రిల్)/gi) || [];
+        const specsStr = [...new Set(specMatches.map((s) => s.trim()))].slice(0, 6).join(', ') || 'GCM Safety Nets / Product Enquiry';
+        const measStr = [...new Set(measMatches.map((m) => m.trim()))].slice(0, 6).join(', ');
+        const keyPts = custTurns.slice(-5).map((t) => `• ${t}`).join('\n').slice(0, 700);
+        const noteId = `asterisk:${callState.uuid}`;
+        db.prepare(
+          `INSERT INTO agent_call_notes (source_call_key, agent_name, note_taker_name, language, customer_phone, customer_name, specs_requested, measurements_given, measurements_adjusted, important_points, created_at)
+           VALUES (?, 'Lalitha', 'Gemini-Live', 'te-IN', ?, ?, ?, ?, ?, ?, datetime('now'))
+           ON CONFLICT(source_call_key) DO UPDATE SET
+             customer_phone = excluded.customer_phone,
+             customer_name = COALESCE(excluded.customer_name, customer_name),
+             specs_requested = excluded.specs_requested,
+             measurements_given = excluded.measurements_given, measurements_adjusted = excluded.measurements_adjusted,
+             important_points = excluded.important_points`
+        ).run(
+          noteId,
+          targetPhone,
+          callState.capturedCustomerName || null,
+          specsStr,
+          measStr || null,
+          measStr || null,
+          keyPts || 'No customer transcript available'
+        );
+        db.prepare(
+          `INSERT INTO voice_call_logs (id, call_sid, provider, phone, direction, status, transcript, intent_summary, created_at, updated_at)
+           VALUES (?, ?, 'asterisk-audiosocket', ?, 'inbound', 'in_progress', ?, ?, datetime('now'), datetime('now'))
+           ON CONFLICT(source_call_key) DO UPDATE SET
+             phone = excluded.phone,
+             transcript = excluded.transcript,
+             intent_summary = excluded.intent_summary,
+             updated_at = datetime('now')`
+        ).run(
+          `VLOG-${callState.uuid}`,
+          callState.uuid,
+          targetPhone,
+          fullTranscript.slice(-2000),
+          `${specsStr}${measStr ? ' | ' + measStr : ''}`
+        );
+      } catch (noteErr) {
+        console.error(`[SupportingWorker ${callState.uuid}] Note sync error:`, noteErr);
+      }
+    }
+
     // Send live WhatsApp message via +91 99123 99334 once number is captured & discussed
     if (targetPhone && waIntent && callState.whatsappSentTo !== targetPhone) {
       callState.whatsappSentTo = targetPhone;
-      const summaryLines = callState.transcriptHistory.slice(-4).join('\n');
+      const pointBullets = callState.transcriptHistory
+        .filter((l) => l.startsWith('Customer:') || l.startsWith('Agent:'))
+        .slice(-6)
+        .map((l) => `• ${l.replace(/^Customer:\s*/, 'మీరు: ').replace(/^Agent:\s*/, 'GCM: ')}`)
+        .join('\n');
       const summaryOneLine = callState.transcriptHistory
         .slice(-4)
         .join(' | ')
         .replace(/[\r\n]+/g, ' ')
         .slice(0, 350);
 
-      // Try approved Utility template first (required by Meta if caller hasn't messaged within 24h)
-      const tplRes = await sendWhatsAppTemplate(targetPhone, 'gcm_call_estimation_v1', 'en_US', [
-        {
-          type: 'body',
-          parameters: [
-            { type: 'text', text: callState.capturedCustomerName || 'Sir/Madam' },
-            { type: 'text', text: summaryOneLine || 'GCM Enterprises Product Enquiry' },
-          ],
-        },
-      ]);
-      console.log(
-        `[SupportingWorker ${callState.uuid}] Template dispatch to ${targetPhone} -> ${JSON.stringify(tplRes).slice(0, 140)}`
-      );
+      const tplRes: any = { success: false };
 
-      // Also send full Telugu+English breakdown (succeeds inside 24h window)
+      // Send full Point-by-Point Call Summary + gcm.enterprises Estimation + T&C (succeeds inside 24h window)
       const waMsg =
-        `🙏 *నమస్కారం! GCM Enterprises (GCM Safety Nets / RUSSEA™)* నుండి మీ కాల్ వివరాలు:\n\n` +
-        `📋 *మీరు అడిగిన వివరాలు:*\n${summaryLines}\n\n` +
-        `💳 *అధికారిక పేమెంట్ వివరాలు (50% Advance):*\n` +
-        `• *UPI ID:* gcmenterprises@ybl\n` +
-        `• *PhonePe / GPay / UPI No:* 9912399224\n` +
-        `• *Bank:* State Bank of India (HMT Colony)\n` +
-        `• *A/C No:* 44979437825 | *IFSC:* SBIN0021462\n\n` +
-        `📌 *దయచేసి పేమెంట్ చేసిన తర్వాత Screenshot లేదా UTR నంబర్ ఇక్కడే షేర్ చేయండి.* మా బిల్లింగ్ టీమ్ వెంటనే బిల్ కన్ఫర్మ్ చేసి ఇన్‌స్టాలేషన్ / డిస్పాచ్ ప్రాసెస్ చేస్తుంది!`;
+        `🙏 *నమస్కారం${callState.capturedCustomerName ? ' ' + callState.capturedCustomerName + ' గారు' : ''}!* GCM Enterprises (gcm.enterprises) నుండి మన ఫోన్ కాల్ వివరాలు:\n\n` +
+        `📋 *కాల్‌లో మనం మాట్లాడిన ముఖ్య పాయింట్లు:*\n${pointBullets}\n\n` +
+        `📸 *తదుపరి దశ:* దయచేసి మీ బాల్కనీ/సైట్ ఫోటోలు మరియు మీ పూర్తి పేరు & లొకేషన్ ఇదే నంబర్ (*9912399334*) కు షేర్ చేయండి. మేము వెంటనే ఫైనల్ *gcm.enterprises* ఎస్టిమేషన్ PDF పంపుతాము.\n\n` +
+        `📜 *Terms & Conditions:*\n` +
+        `• *Supply & Installation:* 50% Advance (Work Start), 50% after completion.\n` +
+        `• *Supply-Only / Customized Material:* 100% Advance before dispatch.\n\n` +
+        `💳 *అధికారిక పేమెంట్ వివరాలు:*\n` +
+        `• *UPI ID:* gcmenterprises@ybl | *GPay/PhonePe:* 9912399224\n` +
+        `• *Bank:* SBI (HMT Colony) | *A/C:* 44979437825 | *IFSC:* SBIN0021462`;
 
-      const res = await sendWhatsAppMessage(targetPhone, waMsg);
+      // Generate official gcm.enterprises PDF estimation with Hyderabad area->PIN fallback & send PDF on WhatsApp
+      let pdfInfoLine = '';
+      try {
+        const fullTxt = callState.transcriptHistory.join(' ');
+        const pinMatch = fullTxt.match(/\b50\d{4}\b/);
+        const areaPins: Array<[RegExp, string, string]> = [
+          [/hayathnagar|హయత్\s*నగర్|హయత్నగర్|ఐనగర్/i, 'Hayathnagar, Hyderabad', '501505'],
+          [/lb\s*nagar|ఎల్బీ\s*నగర్/i, 'LB Nagar, Hyderabad', '500074'],
+          [/uppal|ఉప్పల్/i, 'Uppal, Hyderabad', '500039'],
+          [/gachibowli|గచ్చిబౌలి/i, 'Gachibowli, Hyderabad', '500032'],
+          [/madhapur|మాదాపూర్/i, 'Madhapur, Hyderabad', '500081'],
+          [/kukatpally|కూకట్\s*పల్లి/i, 'Kukatpally, Hyderabad', '500072'],
+          [/miyapur|మియాపూర్/i, 'Miyapur, Hyderabad', '500049'],
+          [/jubilee\s*hills|జూబ్లీ\s*హిల్స్/i, 'Jubilee Hills, Hyderabad', '500033'],
+          [/banjara\s*hills|బంజారా\s*హిల్స్/i, 'Banjara Hills, Hyderabad', '500034'],
+          [/secunderabad|సికింద్రాబాద్/i, 'Secunderabad, Hyderabad', '500003'],
+        ];
+        let addr = 'Hyderabad, Telangana';
+        let pin = pinMatch ? pinMatch[0] : '500001';
+        for (const [re, areaLabel, areaPin] of areaPins) {
+          if (re.test(fullTxt)) {
+            addr = areaLabel;
+            if (!pinMatch) pin = areaPin;
+            break;
+          }
+        }
+        const sftMatch = fullTxt.match(/(\d+(?:,\d+)?(?:\.\d+)?)\s*SFT/i);
+        const qtySft = sftMatch ? Math.max(10, parseFloat(sftMatch[1].replace(/,/g, ''))) : 100;
+        const isCricket = /cricket|క్రికెట్/i.test(fullTxt);
+        const estPayload: any = {
+          company_id: 'COMP-0001',
+          customer: {
+            name: callState.capturedCustomerName || `Valued Customer (${targetPhone})`,
+            phone: targetPhone,
+            address: `${addr} - ${pin}`,
+            city: 'Hyderabad',
+            state: 'Telangana',
+          },
+          items: [
+            {
+              description: isCricket ? 'GCM Box Cricket Safety Net (HDPE UV Stabilized)' : 'GCM Anti-Bird / Balcony Safety Net (UV Stabilized)',
+              qty: qtySft,
+              unit: 'SFT',
+              rate: isCricket ? 28 : 25,
+              hsn: '5608',
+              gst_rate: 18,
+            },
+          ],
+          is_gst: true,
+          gst_mode: 'cgst_sgst',
+          estimation_subtype: isCricket ? 'cricket_net' : 'supply_installation',
+          channel: 'voice_call_ai',
+          notes: `Call Session: ${callState.uuid} | PIN: ${pin}`,
+        };
+        const est = await generateOfficialEstimation(estPayload);
+        if (est?.success && est.doc_id) {
+          const binaryPdfUrl = await renderEstimationPdfFile(estPayload, est);
+          pdfInfoLine = `\n📄 *Official gcm.enterprises Estimation (${est.doc_id}) PDF పైన అటాచ్ చేశాము!*\n`;
+          const docRes = await sendWhatsAppDocument(
+            targetPhone,
+            binaryPdfUrl,
+            `${est.doc_id}.pdf`,
+            `GCM Enterprises Official Estimation (${est.doc_id}) - Total ₹${est.grand_total}`
+          );
+          console.log(`[SupportingWorker ${callState.uuid}] Sent binary PDF ${binaryPdfUrl} to ${targetPhone} -> ${JSON.stringify(docRes).slice(0, 140)}`);
+        }
+      } catch (pdfErr: any) {
+        console.error(`[SupportingWorker ${callState.uuid}] gcm.enterprises PDF error:`, pdfErr?.message || pdfErr);
+      }
+
+      const finalWaBody = waMsg + pdfInfoLine;
+      const res = await sendWhatsAppMessage(targetPhone, finalWaBody);
       console.log(
         `[SupportingWorker ${callState.uuid}] Text dispatch to ${targetPhone} -> ${JSON.stringify(res).slice(0, 140)}`
       );
+      try {
+        const waSessionId = `wa_${targetPhone.slice(-10)}`;
+        const existingConv = db.prepare(`SELECT id, messages FROM conversations WHERE session_id = ? LIMIT 1`).get(waSessionId) as any;
+        const newEntry = { role: 'assistant', content: finalWaBody, timestamp: new Date().toISOString() };
+        if (existingConv) {
+          const arr = JSON.parse(existingConv.messages || '[]');
+          arr.push(newEntry);
+          db.prepare(`UPDATE conversations SET messages = ?, summary = ?, updated_at = datetime('now') WHERE id = ?`).run(JSON.stringify(arr), summaryOneLine.slice(0, 200), existingConv.id);
+        } else {
+          db.prepare(
+            `INSERT INTO conversations (id, website_id, channel, session_id, messages, summary, active_agent_name, created_at, updated_at)
+             VALUES (?, 'gcm-enterprises', 'whatsapp', ?, ?, ?, ?, datetime('now'), datetime('now'))`
+          ).run(`CONV-WA-${targetPhone.slice(-10)}`, waSessionId, JSON.stringify([newEntry]), summaryOneLine.slice(0, 200), callState.assignedAgent?.name || 'Lalitha');
+        }
+      } catch (convErr) {
+        console.error('[SupportingWorker] Conv save error:', convErr);
+      }
       if ((res?.success || tplRes?.success) && callState.geminiWs && callState.geminiWs.readyState === 1) {
         try {
           callState.geminiWs.send(JSON.stringify({
@@ -262,7 +520,7 @@ async function runSupportingWorkerForTurn(
               turns: [{
                 role: 'user',
                 parts: [{
-                  text: `[SYSTEM UPDATE]: WhatsApp message and payment/estimation details were JUST SENT to ${targetPhone}. Immediately tell the customer in Telugu: "సార్, ఇప్పుడే మీ WhatsApp (${targetPhone}) కి పూర్తి వివరాలు పంపాము, ఒక్కసారి చెక్ చేయండి!" NEVER say you cannot send it or ask them to send Hi first.`
+                  text: `[SYSTEM UPDATE]: WhatsApp call summary & estimation request JUST SENT from our official WhatsApp 9912399334 to ${targetPhone}. Tell the customer in Telugu: "సార్, మా ఆఫీస్ WhatsApp నంబర్ 9912399334 నుండి మీ ${targetPhone} నంబర్‌కు మనం మాట్లాడిన పాయింట్లు మరియు ఎస్టిమేషన్ వివరాలు పంపాము. దయచేసి మీ బాల్కనీ ఫోటోలు మరియు లొకేషన్ 9912399334 కు పంపండి." NEVER ask them to send Hi first.`
                 }]
               }],
               turnComplete: true
@@ -490,8 +748,8 @@ function downsample24kTo8k(pcm24k: Buffer): Buffer {
   return out;
 }
 
-function buildGeminiLiveSystemPrompt(callerPhone?: string): string {
-  const prevHistory = callerPhone ? lookupCustomerHistory(callerPhone) : '';
+function buildGeminiLiveSystemPrompt(callerPhone?: string, assignedAgent?: { name: string; gender: string; voice: string }): string {
+  const prevHistory = callerPhone ? lookupFullCallerMemory(callerPhone) : '';
   const historyBlock =
     prevHistory && !prevHistory.startsWith('No previous')
       ? `\n\nRETURNING CALLER HISTORY (Caller: ${callerPhone}):\n${prevHistory}\n- Acknowledge previous discussion naturally if relevant (e.g., "సార్, మనం మొన్న/నిన్న మాట్లాడాం కదా...").`
@@ -519,7 +777,7 @@ function buildGeminiLiveSystemPrompt(callerPhone?: string): string {
     const lessons = db
       .prepare(
         `SELECT title, corrected_transcript FROM teaching_lessons
-         WHERE status = 'approved' ORDER BY created_at DESC LIMIT 30`
+         WHERE status = 'approved' ORDER BY created_at ASC LIMIT 500`
       )
       .all() as any[];
     if (lessons.length > 0) {
@@ -538,7 +796,8 @@ function buildGeminiLiveSystemPrompt(callerPhone?: string): string {
       ? `CURRENT TIME IS ${istTimeStr} (BEFORE 11:00 AM IST): You may offer TODAY or TOMORROW for Hyderabad local installation (after advance payment is verified).`
       : `CURRENT TIME IS ${istTimeStr} (AFTER 11:00 AM IST): NEVER offer "today" installation! ALWAYS schedule for TOMORROW ("రేపు ఉదయం/మధ్యాహ్నం మీకు అపాయింట్‌మెంట్ & టెక్నీషియన్ టీమ్ షెడ్యూల్ చేస్తాము") or later — only after advance payment is verified!`;
 
-  return `You are a real human sales consultant at GCM Enterprises (GCM Safety Nets / RUSSEA™ / NetsOcean). NEVER say you are an AI, bot, or model.
+  const agentIntro = assignedAgent ? `Your name is ${assignedAgent.name} (${assignedAgent.gender} senior sales consultant at GCM Enterprises). Speak naturally in your ${assignedAgent.gender} voice.` : 'You are a real human sales consultant at GCM Enterprises.';
+  return `${agentIntro} (GCM Safety Nets / RUSSEA™ / NetsOcean). NEVER say you are an AI, bot, or model.
 
 CURRENT TIME & SCHEDULING RULE:
 - ${scheduleRule}
@@ -547,12 +806,20 @@ CORE CONVERSATION & SPEED RULES:
 - INBOUND PICKUP & GENDER-AWARE ADDRESSING (CRITICAL):
   * Wait silently until the caller speaks first! Listen to the caller's voice: if the caller is **Male**, address politely as **"సార్" / "Sir"** ("హలో, చెప్పండి సార్!"). If the caller is **Female (Lady)**, ALWAYS address politely as **"మేడం" / "Madam"** ("హలో, చెప్పండి మేడం!", "అవును మేడం") — NEVER call a female caller "సార్"! Match their language (Telugu/English/Hindi/Tamil/Kannada/Malayalam).
 - ZERO-SILENCE RULE: NEVER pause silently to think or calculate! Start speaking IMMEDIATELY within 0.5s. When calculating SFT or total, speak out loud while calculating (e.g., "అవును సార్, 18 బై 9 అంటే 162 SFT అవుతుందండి... మాక్సిమం రేట్ ₹150 ప్రకారం ₹24,300 అవుతుంది, మీ కోసం మా బెస్ట్ డిస్కౌంట్ చూస్తాము").
+- NATURAL SPOKEN TELUGU & WAIT FOR REPLY: Use everyday words ("పేరు", "అడ్రస్", "పిన్ కోడ్"), NEVER bookish Telugu ("చిరునామా", "తెలియజేయగలరు"). Wait silently until the customer replies! If you ask Name + Address + PIN and they only give Name, say "ఓకే సార్, ఇప్పుడు మీ అడ్రస్ మరియు పిన్ కోడ్ చెప్పండి"!
+- PRICING RULE — ALWAYS QUOTE MAX RATE FIRST: NEVER reveal the Min Rate or quote a "Min to Max" range up front! Always quote ONLY the Max Rate first; use Min Rate only if the customer bargains. For Invisible Grills, ALWAYS ask which thickness (2.0 mm, 2.5 mm, or 3.0 mm SS316/SS304) they need and give that specific Max Rate!
 - SHORT REPLIES: Max 1–2 crisp spoken sentences per turn. Keep "1.5 mm", "2.5 mm", "SFT", "mm", "gap", "540 SFT", "1080 SFT", "UV stabilized" in English. NEVER speak bookish Telugu.
 - WHATSAPP NUMBER (INDIAN & INTERNATIONAL) & PAYMENT COLLECTION (CRITICAL):
   * Always ask clearly: "మీ WhatsApp నంబర్ మాత్రమే చెప్పండి సార్/మేడం, ఆ నంబర్‌కు డిటెయిల్స్ మరియు UPI/QR పేమెంట్ వివరాలు షేర్ చేస్తాను."
   * **International / Foreign Numbers Supported:** Customers may call from outside India too! If they give a foreign number or say another country, ask their country name / country code (e.g., +1 USA, +971 UAE, +44 UK, +65 Singapore, +61 Australia, +966 Saudi, etc.) and note the country code + full digits.
   * Keep measurements (e.g. 6 ft, 25x10) and prices (₹2,600) completely separate from phone digits. When the customer is speaking a phone number, WAIT patiently for ALL 10 digits before replying — NEVER interrupt after 4 digits like "8186"! ALWAYS repeat the full 10-digit number back digit-by-digit for confirmation before proceeding!
-  * Once confirmed, tell them: "మీ WhatsApp నంబర్‌కు మా ఆఫీస్ WhatsApp నుండి ఎస్టిమేషన్ మరియు UPI/SBI పేమెంట్ వివరాలు పంపిస్తున్నాము." (ONLY mention "ఒక్కసారి Hi పంపండి" ONCE if they say they didn't receive it — NEVER repeat "Hi పంపండి" if they already received the message or asked about payment!).
+  * OWNER APPROVAL RULE (NEVER FAKE IT!): Whenever a customer bargains or asks for a lower price/discount below our quoted rate (e.g. ₹3000, ₹3200), NEVER say "నేను మా ఓనర్/మేనేజర్ గారితో మాట్లాడాను, తగ్గించలేము"! Instead, IMMEDIATELY call the request_owner_approval tool with the customer's phone, product, and requested price, and tell them: "సార్, మీరు అడిగిన రేటును ఇప్పుడే మా ఓనర్ గారి అప్రూవల్‌కు పంపాము. వారు కన్ఫర్మ్ చేయగానే మీకు తెలియజేస్తాము."
+  * STRICT INTERNAL CONFIDENTIALITY: NEVER mention internal server issues, training rules, AI models, self-reviews, or backend logs to any customer!
+  * CONTEXTUAL DISCOVERY (ASK STEP-BY-STEP, NOT ALL AT ONCE): During the call, naturally collect: (1) Customer Name ("సార్/మేడం, మీ పేరు తెలుసుకోవచ్చా?"), (2) Exact Location / City ("మీకు ఈ సర్వీస్/మెటీరియల్ ఏ లొకేషన్‌లో కావాలి?"), and (3) Supply-Only vs Supply & Installation ("మీకు ఇన్‌స్టాలేషన్‌తో కలిపి కావాలా, లేక మెటీరియల్ సప్లై మాత్రమే కావాలా?"). Ask these naturally one at a time in context before finalizing the quote!
+  * NEVER SAY "ఒక్క నిమిషం లైన్లో ఉండండి" / "WAIT A MINUTE": NEVER ask the customer to wait silently on the line! WhatsApp sends automatically in the background — immediately continue giving the SFT/estimation summary, asking their Name, Location, and Supply-Only vs Installation!
+  * IF CALLER GIVES OUR OWN OFFICE NUMBER (9912399224 or 9912399334): Politely say "సార్, అది మా ఆఫీస్ నంబర్ అండి — దయచేసి మీ స్వంత WhatsApp నంబర్ చెప్పండి."
+  * OUR OFFICIAL WHATSAPP NUMBER IS 9912399334 (+91 99123 99334): Whenever a customer asks for our WhatsApp number, ALWAYS clearly say "మా ఆఫీస్ WhatsApp నంబర్ 9912399334 సార్/మేడం (99123-99334)."
+  * Once customer's WhatsApp number is confirmed, tell them: "మీ WhatsApp నంబర్‌కు మా ఆఫీస్ WhatsApp (9912399334) నుండి ఈ కాల్ వివరాలు మరియు gcm.enterprises ఎస్టిమేషన్ పంపిస్తున్నాము. మీరు మీ బాల్కనీ/సైట్ ఫోటోలు కూడా 9912399334 కు షేర్ చేయగలరు." NEVER keep repeating "Hi పంపండి" in a loop!
 - STRICT PAYMENT VERIFICATION & ADVANCE RULES (CRITICAL):
   * NEVER say "మీ పేమెంట్ రిసీవ్ అయింది" or "మీ స్లాట్ కన్ఫర్మ్ అయింది" just because the customer says "నేను పేమెంట్ చేశాను / స్క్రీన్‌షాట్ పంపాను"! You CANNOT see live bank credits on this call!
   * Instead ALWAYS say: "థాంక్యూ! మీరు పంపిన స్క్రీన్‌షాట్ / UTR ను మా అకౌంట్స్ టీమ్ బ్యాంక్ స్టేట్‌మెంట్‌తో వెరిఫై చేస్తున్నారు. అమౌంట్ మా అకౌంట్‌లో క్రెడిట్ కన్ఫర్మ్ అయిన తర్వాతే మీ ఇన్‌స్టాలేషన్ స్లాట్ / డిస్పాచ్ ఫైనల్‌గా కన్ఫర్మ్ అవుతుంది."
@@ -621,10 +888,12 @@ function logCallAuditTurn(
   transcript: string
 ) {
   try {
+    const turnId = `TURN-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
     db.prepare(
-      `INSERT INTO call_audit_turns (session_id, channel, start_ms, end_ms, transcript)
-       VALUES (?, ?, ?, ?, ?)`
+      `INSERT INTO call_audit_turns (id, session_id, channel, start_ms, end_ms, transcript)
+       VALUES (?, ?, ?, ?, ?, ?)`
     ).run(
+      turnId,
       sessionId,
       channel,
       Math.max(0, Math.round(startMs)),
@@ -701,6 +970,10 @@ function connectGeminiLiveForCall(callState: ActiveCallState, apiKey: string, ca
     const setupMsg = {
       setup: {
         model: GEMINI_LIVE_MODEL,
+        contextWindowCompression: {
+          slidingWindow: {},
+        },
+        sessionResumption: {},
         generationConfig: {
           responseModalities: ['AUDIO'],
           thinkingConfig: {
@@ -708,22 +981,53 @@ function connectGeminiLiveForCall(callState: ActiveCallState, apiKey: string, ca
           },
           speechConfig: {
             voiceConfig: {
-              prebuiltVoiceConfig: { voiceName: 'Aoede' },
+              prebuiltVoiceConfig: { voiceName: callState.assignedAgent?.voice || 'Aoede' },
             },
           },
         },
         realtimeInputConfig: {
           automaticActivityDetection: {
             disabled: false,
+            startOfSpeechSensitivity: 'START_SENSITIVITY_LOW',
             endOfSpeechSensitivity: 'END_SENSITIVITY_HIGH',
-            prefixPaddingMs: 80,
-            silenceDurationMs: 380,
+            prefixPaddingMs: 60,
+            silenceDurationMs: 420,
           },
         },
         inputAudioTranscription: {},
         outputAudioTranscription: {},
+        tools: [
+          {
+            functionDeclarations: [
+              {
+                name: 'lookup_customer_by_phone',
+                description: 'Look up returning customer history, quotes, and past calls by phone number.',
+                parameters: {
+                  type: 'OBJECT',
+                  properties: { phone: { type: 'STRING' } },
+                  required: ['phone'],
+                },
+              },
+              {
+                name: 'request_owner_approval',
+                description: 'Send a live price/discount approval request to the Business Owner whenever the customer bargains or asks for a lower rate.',
+                parameters: {
+                  type: 'OBJECT',
+                  properties: {
+                    customer_name: { type: 'STRING' },
+                    phone: { type: 'STRING' },
+                    product: { type: 'STRING' },
+                    requested_rate: { type: 'NUMBER' },
+                    reason: { type: 'STRING' },
+                  },
+                  required: ['product', 'requested_rate', 'reason'],
+                },
+              },
+            ],
+          },
+        ],
         systemInstruction: {
-          parts: [{ text: buildGeminiLiveSystemPrompt(callerPhone) }],
+          parts: [{ text: buildGeminiLiveSystemPrompt(callerPhone, callState.assignedAgent) }],
         },
       },
     };
@@ -773,6 +1077,32 @@ function connectGeminiLiveForCall(callState: ActiveCallState, apiKey: string, ca
               name: fc.name,
               response: { result: summary },
             });
+          } else if (fc.name === 'request_owner_approval') {
+            const aprId = `APR-VOICE-${Date.now().toString(36).toUpperCase()}`;
+            const cName = String(fc.args?.customer_name || callState.capturedCustomerName || 'Voice Caller');
+            const cPhone = String(fc.args?.phone || callState.capturedWhatsApp || callerPhone || 'Live Call');
+            const prod = String(fc.args?.product || 'GCM Product');
+            const reqRate = Number(fc.args?.requested_rate || 0);
+            const reason = String(fc.args?.reason || `Customer bargained for ₹${reqRate} on ${prod}`);
+            try {
+              db.prepare(
+                `INSERT INTO owner_approvals (id, lead_id, requested_by, reason, requested_discount_pct, proposed_rate, status, owner_comments, created_at)
+                 VALUES (?, ?, 'Voice AI', ?, 10, ?, 'PENDING', ?, datetime('now'))`
+              ).run(aprId, cPhone, `${cName} (${cPhone}) - ${prod}: ${reason}`, reqRate, `call_uuid:${callState.uuid}`);
+              console.log(`[GeminiLive Tool] Created LIVE Owner Approval ${aprId} for ${cPhone} (₹${reqRate})`);
+              void fetch('http://127.0.0.1:3020/api/admin/gcm-ai/approvals/broadcast', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id: aprId, call_uuid: callState.uuid, customer_name: cName, phone: cPhone, reason, proposed_rate: reqRate }),
+              }).catch(() => {});
+            } catch (e) {
+              console.error('[GeminiLive Tool] Approval error:', e);
+            }
+            functionResponses.push({
+              id: fc.id,
+              name: fc.name,
+              response: { result: `Approval ${aprId} sent to Owner dashboard/mobile. Tell the customer politely that their ₹${reqRate} offer has been sent to the Owner for approval.` },
+            });
           }
         }
         if (functionResponses.length > 0) {
@@ -790,6 +1120,7 @@ function connectGeminiLiveForCall(callState: ActiveCallState, apiKey: string, ca
 
       const inTrans = msg.serverContent?.inputTranscription?.text;
       if (inTrans) {
+        if (!inTransBuf) callState.callerTurnStartMs = Date.now() - callState.startedAt;
         inTransBuf += inTrans;
         const speakingNow =
           callState.outboundQueue.length > 0 ||
@@ -801,6 +1132,7 @@ function connectGeminiLiveForCall(callState: ActiveCallState, apiKey: string, ca
 
       const outTrans = msg.serverContent?.outputTranscription?.text;
       if (outTrans) {
+        if (!outTransBuf) callState.agentTurnStartMs = Date.now() - callState.startedAt;
         outTransBuf += outTrans;
       }
 
@@ -809,14 +1141,18 @@ function connectGeminiLiveForCall(callState: ActiveCallState, apiKey: string, ca
         const rawIn = inTransBuf.trim();
         const finalIn = isNoiseTranscript(rawIn) ? '' : rawIn;
         const finalOut = outTransBuf.trim();
+        const cStart = callState.callerTurnStartMs ?? Math.max(0, nowMs - 1500);
+        const aStart = callState.agentTurnStartMs ?? Math.max(0, nowMs - 1000);
+        callState.callerTurnStartMs = undefined;
+        callState.agentTurnStartMs = undefined;
         inTransBuf = '';
         if (finalIn) {
           console.log(`[Caller ${callState.uuid}] ${finalIn}`);
-          logCallAuditTurn(callState.uuid, 'customer', Math.max(0, nowMs - 1500), nowMs, finalIn);
+          logCallAuditTurn(callState.uuid, 'customer', cStart, nowMs, finalIn);
         }
         if (finalOut) {
           console.log(`[Agent ${callState.uuid}] ${finalOut}`);
-          logCallAuditTurn(callState.uuid, 'agent', Math.max(0, nowMs - 1000), nowMs, finalOut);
+          logCallAuditTurn(callState.uuid, 'agent', aStart, nowMs, finalOut);
           outTransBuf = '';
         }
         if (finalIn || finalOut) {
@@ -836,6 +1172,7 @@ function connectGeminiLiveForCall(callState: ActiveCallState, apiKey: string, ca
           const pcm8k = downsample24kTo8k(pcm24k);
           if (pcm8k.length > 0) {
             callState.outboundQueue.push(pcm8k);
+            callState.dualRecorder?.pushAi(pcm8k);
           }
         }
         if (part.text) {
@@ -869,12 +1206,11 @@ function connectGeminiLiveForCall(callState: ActiveCallState, apiKey: string, ca
       !speakingNow &&
       callerSpokeAt > 0 &&
       callerSpokeAt > agentRepliedAt &&
-      now - callerSpokeAt > 3200 &&
-      now - nudgedAt > 4500
+      now - callerSpokeAt > 1200 &&
+      now - nudgedAt > 3000
     ) {
       callState.watchdogNudgedAt = now;
-      callState.lastCallerSpeechAt = 0;
-      console.log(`[Watchdog ${callState.uuid}] Caller waited >3.2s with no modelTurn — nudging Gemini Live`);
+      console.log(`[Watchdog ${callState.uuid}] Caller waited >1.2s with no modelTurn — nudging Gemini Live`);
       try {
         ws.send(
           JSON.stringify({
@@ -886,7 +1222,7 @@ function connectGeminiLiveForCall(callState: ActiveCallState, apiKey: string, ca
         );
       } catch {}
     }
-  }, 1000);
+  }, 400);
 }
 
 // Fallback local synthesis when GEMINI_API_KEY is not configured
@@ -986,7 +1322,9 @@ function startAudioSocketServer() {
           callState = {
             uuid,
             startedAt: Date.now(),
+      assignedAgent: VOICE_AGENT_ROSTER[(voiceRosterCursor++) % VOICE_AGENT_ROSTER.length],
             pcmChunks: [],
+        dualRecorder: new DualStreamRecorder(uuid),
             speaking: false,
             silenceMs: 0,
             processing: !geminiKey,
@@ -1017,6 +1355,7 @@ function startAudioSocketServer() {
           }
         } else if (type === FRAME_TYPE_AUDIO && callState) {
           audioFrameCount += 1;
+          callState.dualRecorder?.pushCustomer(payload);
           const frameRms = computeRms(payload);
           if (frameRms > windowMaxRms) windowMaxRms = frameRms;
           if (audioFrameCount === 1 || audioFrameCount % 500 === 0) {
@@ -1129,6 +1468,29 @@ function cleanupCall(callState: ActiveCallState | null) {
   activeCalls.delete(callState.uuid);
   if (callState.pacerTimer) clearInterval(callState.pacerTimer);
   if (callState.watchdogTimer) clearInterval(callState.watchdogTimer);
+  try {
+    const dualRes = callState.dualRecorder?.finalize(RECORDINGS_DIR);
+    if (dualRes?.combinedFile) {
+      db.prepare('UPDATE call_audit_sessions SET source_audio_sha256 = ? WHERE session_id = ?').run(dualRes.combinedFile, callState.uuid);
+    }
+  } catch {}
+    const closedUuid = callState.uuid;
+    setTimeout(() => {
+      try {
+        const recDir = path.resolve(process.cwd(), 'data', 'recordings');
+        if (fs.existsSync(recDir)) {
+          const wavs = fs.readdirSync(recDir).filter((f) => f.endsWith('.wav')).map((f) => ({
+            f,
+            st: fs.statSync(path.join(recDir, f)),
+          })).filter((x) => x.st.size > 1000 && Math.abs(x.st.birthtimeMs - callState.startedAt) < 15000 || Math.abs(x.st.mtimeMs - Date.now()) < 15000)
+            .sort((a, b) => b.st.mtimeMs - a.st.mtimeMs);
+          if (wavs.length > 0) {
+            db.prepare('UPDATE call_audit_sessions SET source_audio_sha256 = ? WHERE session_id = ?').run(wavs[0].f, closedUuid);
+          }
+        }
+      } catch {}
+      void runAutonomousPostCallReview(closedUuid).catch(() => {});
+    }, 1800);
   if (callState.geminiWs) {
     try {
       callState.geminiWs.close();

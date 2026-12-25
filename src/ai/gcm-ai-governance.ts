@@ -41,7 +41,7 @@ export function detectCustomerLanguage(rawMsg: string, requestedLang?: string): 
 export function findMatchingApprovedLesson(customerMsg: string): { id: string; title: string; reply: string } | null {
   try {
     const rows = db
-      .prepare(`SELECT id, title, corrected_transcript FROM teaching_lessons WHERE status = 'approved' ORDER BY created_at DESC LIMIT 100`)
+      .prepare(`SELECT id, title, corrected_transcript FROM teaching_lessons WHERE status = 'approved' ORDER BY created_at ASC LIMIT 500`)
       .all() as Array<{ id: string; title: string; corrected_transcript: string }>;
     if (!rows.length) return null;
 

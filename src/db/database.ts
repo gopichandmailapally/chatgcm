@@ -578,6 +578,21 @@ export function initDatabase() {
     );
 
     -- 32. GCM-AI Milestone 5: Translated Review Clips
+    CREATE TABLE IF NOT EXISTS autonomous_agent_improvements (
+      id TEXT PRIMARY KEY,
+      session_id TEXT NOT NULL,
+      call_agent_name TEXT DEFAULT 'Lalitha (Aoede)',
+      voice_name TEXT DEFAULT 'Aoede',
+      reviewer_agents_json TEXT DEFAULT '[]',
+      status TEXT NOT NULL DEFAULT 'self_fixed',
+      mistakes_found_json TEXT DEFAULT '[]',
+      peer_discussion TEXT DEFAULT '',
+      self_learned_rule TEXT DEFAULT '',
+      applied_to_all_24 INTEGER DEFAULT 1,
+      resource_request TEXT DEFAULT '',
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+
     CREATE TABLE IF NOT EXISTS translated_review_clips (
       clip_id TEXT PRIMARY KEY,
       session_id TEXT NOT NULL,

@@ -14,31 +14,45 @@ import { db } from '../db/database.js';
 import { sendWhatsAppMessage } from '../whatsapp/whatsapp-client.js';
 import { getAgentPersona } from '../ai/persona.js';
 import { logAgentWork } from '../ai/agent-audit-service.js';
+import { auditPendingRecordingsBatch, autoReplenishDoubtsIfLow } from '../ai/autonomous-call-trainer.js';
+import { evaluateDoubtEscalations } from '../ai/doubt-escalation-service.js';
 
-export async function runFollowUpCycle(): Promise<void> {
+let isCycleRunning = false;
+let schedulerInitialized = false;
+
+export async function runFollowUpCycle(executionType: 'scheduled' | 'startup' | 'manual' = 'scheduled'): Promise<void> {
+  if (isCycleRunning) {
+    console.warn('⚠️ [Follow-Up Engine] Skipping overlapping cycle; previous execution still in progress.');
+    return;
+  }
+  isCycleRunning = true;
   const now = Date.now();
+  const utcMs = (v: string) => Date.parse(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(String(v||"").trim()) ? String(v).trim().replace(" ","T")+"Z" : String(v||""));
+  const sent = new Set<string>();
+  const recipientKey = (phone: string) => String(phone || "").replace(/\D/g, "").slice(-10);
+  const eligible = `
+    COALESCE(opt_out,0)=0 AND COALESCE(human_takeover,0)=0
+    AND COALESCE(auto_follow_up_paused,0)=0 AND COALESCE(is_blacklisted,0)=0
+    AND (NULLIF(snooze_until,'') IS NULL OR datetime(snooze_until)<=datetime('now'))
+    AND trim(COALESCE(NULLIF(whatsapp_number,''), phone, '')) <> ''
+  `;
 
   try {
     // ── 1. Respectful Scheduled Callbacks ──────────────────────────────────────
     const callbackLeads = db.prepare(`
       SELECT * FROM leads 
-      WHERE scheduled_callback_at IS NOT NULL 
-        AND (opt_out IS NULL OR opt_out = 0)
-        AND (human_takeover IS NULL OR human_takeover = 0)
-        AND phone IS NOT NULL
-        AND phone != ''
-      ORDER BY scheduled_callback_at ASC
-      LIMIT 20
+      WHERE ${eligible} AND datetime(scheduled_callback_at)<=datetime('now')
+      ORDER BY datetime(scheduled_callback_at), id LIMIT 20
     `).all() as any[];
 
     for (const lead of callbackLeads) {
-      const callbackTime = new Date(lead.scheduled_callback_at).getTime();
+      const callbackTime = utcMs(lead.scheduled_callback_at);
       const notes = lead.notes || '';
 
       // If scheduled time has arrived and callback hasn't been dispatched yet
-      if (now >= callbackTime && !notes.includes('[SCHEDULED_CALLBACK_SENT]')) {
+      if (now >= callbackTime) {
         const targetPhone = lead.whatsapp_number || lead.phone;
-        if (!targetPhone) continue;
+        if (!targetPhone || sent.has(recipientKey(targetPhone))) continue;
 
         const persona = getAgentPersona(lead.city || lead.area, lead.website_id);
         const customerName = lead.customer_name && !lead.customer_name.includes('Visitor') ? lead.customer_name.split(' ')[0] : 'Sir';
@@ -48,15 +62,15 @@ export async function runFollowUpCycle(): Promise<void> {
         console.log(`⏰ [Scheduled Callback Dispatched] Sending to ${targetPhone} (${lead.preferred_contact_time || 'as requested'})...`);
         const res = await sendWhatsAppMessage(targetPhone, msg);
         if (res.success) {
-          const updatedNotes = `${notes}\n[SCHEDULED_CALLBACK_SENT] Dispatched at ${new Date().toISOString()}`;
+          sent.add(recipientKey(targetPhone));
+          const updatedNotes = `[SCHEDULED_CALLBACK_SENT] Dispatched at ${new Date().toISOString()}`;
           db.prepare(`
             UPDATE leads 
-            SET notes = ?, 
+            SET notes = COALESCE(notes,'') || char(10) || ?, 
                 scheduled_callback_at = NULL, 
-                snooze_until = NULL, 
                 updated_at = CURRENT_TIMESTAMP 
-            WHERE id = ?
-          `).run(updatedNotes, lead.id);
+            WHERE id = ? AND scheduled_callback_at = ?
+          `).run(updatedNotes, lead.id, lead.scheduled_callback_at);
         }
       }
     }
@@ -64,19 +78,23 @@ export async function runFollowUpCycle(): Promise<void> {
     // ── 2. Standard Non-Intrusive Stage Follow-Ups ─────────────────────────────
     const activeLeads = db.prepare(`
       SELECT * FROM leads 
-      WHERE stage IN ('NEW', 'QUOTATION_SENT')
-        AND (opt_out IS NULL OR opt_out = 0)
-        AND (human_takeover IS NULL OR human_takeover = 0)
-        AND phone IS NOT NULL
-        AND phone != ''
-      ORDER BY created_at DESC
-      LIMIT 30
+      WHERE ${eligible} AND NULLIF(scheduled_callback_at,'') IS NULL
+        AND (instr(COALESCE(notes,''),'[SCHEDULED_CALLBACK_SENT]')=0 OR datetime(updated_at)<=datetime('now','-2 hours'))
+        AND lower(stage) IN ('new','new_lead','quotation_sent','estimation_sent')
+        AND (last_customer_message_at IS NULL OR
+             (datetime(last_customer_message_at)<=datetime('now','-2 hours')
+              AND datetime(last_customer_message_at)>datetime('now','-1410 minutes')))
+        AND ((datetime(created_at) BETWEEN datetime('now','-8 hours') AND datetime('now','-3 hours')
+              AND instr(COALESCE(notes,''),'[FOLLOW_UP_1]')=0)
+          OR (datetime(created_at) BETWEEN datetime('now','-48 hours') AND datetime('now','-24 hours')
+              AND instr(COALESCE(notes,''),'[FOLLOW_UP_1]')>0 AND instr(COALESCE(notes,''),'[FOLLOW_UP_2]')=0))
+      ORDER BY datetime(created_at), id LIMIT 30
     `).all() as any[];
 
     for (const lead of activeLeads) {
       // Check if lead is currently snoozed
       if (lead.snooze_until) {
-        const snoozeEnd = new Date(lead.snooze_until).getTime();
+        const snoozeEnd = utcMs(lead.snooze_until);
         if (now < snoozeEnd) {
           continue; // Respect customer's time: skip completely while snoozed!
         }
@@ -84,7 +102,7 @@ export async function runFollowUpCycle(): Promise<void> {
 
       // Check if customer sent a message recently (within last 2 hours)
       if (lead.last_customer_message_at) {
-        const lastMsgTime = new Date(lead.last_customer_message_at).getTime();
+        const lastMsgTime = utcMs(lead.last_customer_message_at);
         const diffMs = now - lastMsgTime;
         if (diffMs < (2 * 3600 * 1000)) {
           continue; // Don't interrupt recent conversation!
@@ -97,11 +115,11 @@ export async function runFollowUpCycle(): Promise<void> {
         }
       }
 
-      const createdAt = new Date(lead.created_at).getTime();
+      const createdAt = utcMs(lead.created_at);
       const ageHours = (now - createdAt) / (1000 * 60 * 60);
       const notes = lead.notes || '';
       const targetPhone = lead.whatsapp_number || lead.phone;
-      if (!targetPhone) continue;
+      if (!targetPhone || sent.has(recipientKey(targetPhone))) continue;
 
       const persona = getAgentPersona(lead.city || lead.area, lead.website_id);
       const firstName = lead.customer_name && !lead.customer_name.includes('Visitor') ? lead.customer_name.split(' ')[0] : 'there';
@@ -113,6 +131,7 @@ export async function runFollowUpCycle(): Promise<void> {
         console.log(`📨 [Respectful Follow-Up 1] Sending to ${targetPhone}...`);
         const res = await sendWhatsAppMessage(targetPhone, msg);
         if (res.success) {
+          sent.add(recipientKey(targetPhone));
           const updatedNotes = `${notes}\n[FOLLOW_UP_1] Sent at ${new Date().toISOString()}`;
           db.prepare('UPDATE leads SET notes = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(updatedNotes, lead.id);
 
@@ -137,6 +156,7 @@ export async function runFollowUpCycle(): Promise<void> {
         console.log(`📨 [Respectful Follow-Up 2] Sending to ${targetPhone}...`);
         const res = await sendWhatsAppMessage(targetPhone, msg);
         if (res.success) {
+          sent.add(recipientKey(targetPhone));
           const updatedNotes = `${notes}\n[FOLLOW_UP_2] Sent at ${new Date().toISOString()}`;
           db.prepare('UPDATE leads SET notes = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(updatedNotes, lead.id);
 
@@ -158,18 +178,19 @@ export async function runFollowUpCycle(): Promise<void> {
     // ── 3. Logistics Delivery Follow-Up: 48 hours after dispatch ─────────────
     const transitLeads = db.prepare(`
       SELECT * FROM leads 
-      WHERE pipeline_stage = 'DISPATCHED_BILTY'
+      WHERE ${eligible} AND NULLIF(scheduled_callback_at,'') IS NULL
+        AND pipeline_stage = 'DISPATCHED_BILTY'
         AND (delivery_status = 'IN_TRANSIT' OR delivery_status IS NULL)
-        AND dispatch_date IS NOT NULL
-      ORDER BY updated_at DESC
-      LIMIT 20
+        AND datetime(dispatch_date)<=datetime('now','-48 hours')
+        AND instr(COALESCE(notes,''),'[DELIVERY_CHECK]')=0
+      ORDER BY datetime(dispatch_date), id LIMIT 20
     `).all() as any[];
 
     for (const lead of transitLeads) {
       const targetPhone = lead.whatsapp_number || lead.phone;
-      if (!targetPhone) continue;
+      if (!targetPhone || sent.has(recipientKey(targetPhone))) continue;
 
-      const dispatchTime = new Date(lead.dispatch_date).getTime();
+      const dispatchTime = utcMs(lead.dispatch_date);
       const ageHours = (now - dispatchTime) / (1000 * 60 * 60);
       const notes = lead.notes || '';
 
@@ -182,6 +203,7 @@ export async function runFollowUpCycle(): Promise<void> {
         console.log(`🚚 [Auto Delivery Follow-Up] Sending to ${targetPhone}...`);
         const res = await sendWhatsAppMessage(targetPhone, msg);
         if (res.success) {
+          sent.add(recipientKey(targetPhone));
           const updatedNotes = `${notes}\n[DELIVERY_CHECK] Sent at ${new Date().toISOString()}`;
           db.prepare(`
             UPDATE leads 
@@ -191,25 +213,43 @@ export async function runFollowUpCycle(): Promise<void> {
         }
       }
     }
+    const schedStart = new Date().toISOString();
+    const batchRes = await auditPendingRecordingsBatch(3);
+    const doubtsRes = await autoReplenishDoubtsIfLow();
+    const escRes = evaluateDoubtEscalations(db, Date.now());
+    const schedEnd = new Date().toISOString();
+    try {
+      db.exec(`CREATE TABLE IF NOT EXISTS worker_heartbeats (worker_name TEXT PRIMARY KEY, payload_json TEXT, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)`);
+      db.exec(`CREATE TABLE IF NOT EXISTS worker_execution_history (id INTEGER PRIMARY KEY AUTOINCREMENT, worker_name TEXT, execution_type TEXT, started_at TEXT, finished_at TEXT, audited_count INTEGER DEFAULT 0, doubts_added INTEGER DEFAULT 0, status TEXT, error_message TEXT, pid INTEGER, duration_ms INTEGER)`);
+      try { db.exec(`ALTER TABLE worker_execution_history ADD COLUMN pid INTEGER`); } catch {}
+      try { db.exec(`ALTER TABLE worker_execution_history ADD COLUMN duration_ms INTEGER`); } catch {}
+      const durMs = new Date(schedEnd).getTime() - new Date(schedStart).getTime();
+      const payload = { at: schedEnd, pid: process.pid, execution_type: executionType, duration_ms: durMs, batch_audited: Number((batchRes as any)?.auditedNow ?? (Array.isArray(batchRes) ? batchRes.length : 0)), doubts_added: doubtsRes?.added || 0, status: 'ok' };
+      db.prepare(`INSERT OR REPLACE INTO worker_heartbeats (worker_name, payload_json, updated_at) VALUES ('follow_up_engine', ?, datetime('now'))`).run(JSON.stringify(payload));
+      db.prepare(`INSERT INTO worker_execution_history (worker_name, execution_type, started_at, finished_at, audited_count, doubts_added, status, pid, duration_ms) VALUES ('follow_up_engine', ?, ?, ?, ?, ?, 'ok', ?, ?)`).run(executionType, schedStart, schedEnd, payload.batch_audited, payload.doubts_added, process.pid, durMs);
+    } catch {}
   } catch (err) {
     console.error('❌ [Follow-Up Engine Error]', err);
+  } finally {
+    isCycleRunning = false;
   }
 }
 
 export function startFollowUpScheduler(intervalMinutes: number = 15): void {
-  if (process.env.NODE_ENV === 'test') {
+  if (process.env.NODE_ENV === 'test' || schedulerInitialized) {
     return;
   }
+  schedulerInitialized = true;
   console.log(`⏱️ [Follow-Up Engine] Scheduled to run every ${intervalMinutes} minutes.`);
   // Initial run after 30 seconds
   const initTimer = setTimeout(() => {
-    runFollowUpCycle().catch(console.error);
+    runFollowUpCycle('startup').catch(console.error);
   }, 30000);
   initTimer.unref();
 
   // Periodic interval
   const intervalTimer = setInterval(() => {
-    runFollowUpCycle().catch(console.error);
+    runFollowUpCycle('scheduled').catch(console.error);
   }, intervalMinutes * 60 * 1000);
   intervalTimer.unref();
 }

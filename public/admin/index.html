@@ -7,7 +7,7 @@
   <script>if("caches"in window){caches.keys().then(ks=>ks.forEach(k=>caches.delete(k))).catch(()=>{});}</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link rel="icon" type="image/png" href="assets/brand-icon.png">
+  <link rel="icon" type="image/png" href="/favicon.png?v=20261225">
   <title>ChatGCM — Private Company Management System | GCM Enterprises Internal</title>
   <meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
   <meta name="author" content="GCM Enterprises — Internal Operations">
@@ -57,47 +57,82 @@
       </div>
 
       <nav class="nav-menu">
-        <div class="nav-section-title">AI TRAINING & TESTING</div>
+        <div class="nav-section-title">1. OVERVIEW</div>
         <button class="nav-item active" data-tab="gcm-ai-studio">
-          <i class="fas fa-microphone-lines" style="color:#f43f5e;"></i> GCM-AI Voice & Plan
+          <i class="fas fa-microphone-lines" style="color:#f43f5e;"></i> GCM-AI Voice &amp; Plan
           <span class="badge badge-green" id="gcm-ai-gate-badge">SAFE</span>
         </button>
-        <button class="nav-item" id="sidebar-doubts-nav" onclick="document.querySelector('[data-tab=gcm-ai-studio]')?.click(); setTimeout(()=>{ switchGcmAiSubtab('doubts', document.getElementById('ai-doubts-tab-btn')); loadAiDoubtsQueue(); }, 100);">
-          <i class="fas fa-circle-question" style="color:#f59e0b;"></i> AI Doubts
-          <span id="sidebar-doubts-badge" style="display:none; background:#ef4444; color:#fff; border-radius:999px; padding:1px 7px; font-size:10.5px; font-weight:700;">0</span>
-        </button>
-                <button class="nav-item" onclick="document.querySelector('[data-tab=gcm-ai-studio]')?.click(); setTimeout(()=>{ switchGcmAiSubtab('lessons'); document.getElementById('coach-saved-topics-archive')?.scrollIntoView({behavior:'smooth'}); }, 150);">
-          <i class="fas fa-folder-open" style="color:#4f46e5;"></i> Saved Trainings
-          <span class="badge badge-green" id="saved-trainings-badge">0</span>
-        </button>
-<button class="nav-item" data-tab="customer-rates">
-          <i class="fas fa-tags" style="color:#10b981;"></i> Customer Rates &amp; Rules
-          <span class="badge badge-green" id="rates-count-badge">31</span>
+
+        <div class="nav-section-title" style="margin-top:8px;">2. COMMUNICATION</div>
+        <button class="nav-item" id="sidebar-recordings-nav" data-tab="call-recordings" onclick="if(typeof loadDedicatedCallRecordingsPage==='function') loadDedicatedCallRecordingsPage();">
+          <i class="fas fa-headphones" style="color:#ec4899;"></i> Call Recordings &amp; Errors
+          <span id="sidebar-recordings-err-badge" style="display:none; background:#ef4444; color:#fff; border-radius:999px; padding:1px 7px; font-size:10.5px; font-weight:700;">0</span>
         </button>
         <button class="nav-item" data-tab="whatsapp-hub">
           <i class="fab fa-whatsapp" style="color:var(--accent-green);"></i> WhatsApp Test Inbox
           <span class="badge badge-green" id="wa-active-count">1</span>
         </button>
         <button class="nav-item" data-tab="meta-connection">
-          <i class="fas fa-network-wired" style="color:#06b6d4;"></i> Test WhatsApp API Setup
+          <i class="fas fa-plug" style="color:#3b82f6;"></i> Meta WhatsApp API Setup
+        </button>
+
+        <div class="nav-section-title" style="margin-top:8px;">3. CUSTOMER MANAGEMENT</div>
+        <button class="nav-item" data-tab="sales-pipeline" onclick="if(typeof loadSalesPipelinePage==='function') loadSalesPipelinePage();">
+          <i class="fas fa-funnel-dollar" style="color:#10b981;"></i> Sales Pipeline (19)
+        </button>
+        <button class="nav-item" data-tab="indiamart-sync">
+          <i class="fas fa-store" style="color:#f59e0b;"></i> IndiaMART Leads
+          <span class="badge" style="background:#fef3c7; color:#b45309;">STANDBY</span>
+        </button>
+
+        <div class="nav-section-title" style="margin-top:8px;">4. AI MANAGEMENT</div>
+        <button class="nav-item" id="sidebar-doubts-nav" onclick="document.querySelector('[data-tab=gcm-ai-studio]')?.click(); setTimeout(()=>{ switchGcmAiSubtab('doubts', document.getElementById('ai-doubts-tab-btn')); loadAiDoubtsQueue(); }, 100);">
+          <i class="fas fa-circle-question" style="color:#f59e0b;"></i> AI Doubts
+          <span id="sidebar-doubts-badge" style="display:none; background:#ef4444; color:#fff; border-radius:999px; padding:1px 7px; font-size:10.5px; font-weight:700;">0</span>
+        </button>
+        <button class="nav-item" onclick="document.querySelector('[data-tab=gcm-ai-studio]')?.click(); setTimeout(()=>{ switchGcmAiSubtab('lessons'); document.getElementById('coach-saved-topics-archive')?.scrollIntoView({behavior:'smooth'}); }, 150);">
+          <i class="fas fa-folder-open" style="color:#4f46e5;"></i> Saved Trainings
+          <span class="badge badge-green" id="saved-trainings-badge">0</span>
+        </button>
+        <button class="nav-item" data-tab="agents-collab" onclick="if(typeof loadAgentsCollabPage==='function') loadAgentsCollabPage();">
+          <i class="fas fa-users-cog" style="color:#8b5cf6;"></i> Agents &amp; Collaboration
+        </button>
+        <button class="nav-item" data-tab="knowledge-coverage" onclick="if(typeof loadKnowledgeCoveragePage==='function') loadKnowledgeCoveragePage();">
+          <i class="fas fa-th-list" style="color:#0ea5e9;"></i> Knowledge Coverage (50)
+        </button>
+        <button class="nav-item" data-tab="resource-requests" onclick="if(typeof loadResourceRequestsPage==='function') loadResourceRequestsPage();">
+          <i class="fas fa-box-open" style="color:#f59e0b;"></i> AI Resource Requests
         </button>
         <button class="nav-item" data-tab="knowledge-rag">
-          <i class="fas fa-brain" style="color:#f59e0b;"></i> Knowledge Base & RAG
+          <i class="fas fa-brain" style="color:#f59e0b;"></i> Knowledge Base &amp; RAG
+        </button>
+
+        <div class="nav-section-title" style="margin-top:8px;">5. QUALITY AND PERFORMANCE</div>
+        <button class="nav-item" data-tab="missed-opportunities" onclick="if(typeof loadMissedOpportunitiesPage==='function') loadMissedOpportunitiesPage();">
+          <i class="fas fa-exclamation-triangle" style="color:#ef4444;"></i> Missed Opportunities
+        </button>
+        <button class="nav-item" data-tab="agent-audit">
+          <i class="fas fa-user-check" style="color:#10b981;"></i> Agent Audit &amp; KPIs
+          <span class="badge badge-green" id="agent-actions-badge">0</span>
+        </button>
+
+        <div class="nav-section-title" style="margin-top:8px;">6. BUSINESS OPERATIONS</div>
+        <button class="nav-item" data-tab="customer-rates">
+          <i class="fas fa-tags" style="color:#10b981;"></i> Customer Rates &amp; Rules
+          <span class="badge badge-green" id="rates-count-badge">31</span>
         </button>
         <button class="nav-item" data-tab="approvals">
           <i class="fas fa-shield-alt" style="color:#f59e0b;"></i> Owner Approvals
           <span class="badge" id="approval-badge" style="display:none;">0</span>
         </button>
-                <button class="nav-item" data-tab="indiamart-sync">
-          <i class="fas fa-store" style="color:#f59e0b;"></i> IndiaMART Leads
-          <span class="badge" style="background:#fef3c7; color:#b45309;">STANDBY</span>
-        </button>
-<button class="nav-item" data-tab="agent-audit">
-          <i class="fas fa-user-check" style="color:#10b981;"></i> Agent Audit & KPIs
-          <span class="badge badge-green" id="agent-actions-badge">0</span>
-        </button>
 
-        <!-- Legacy / Live Website Modules Hidden (Not Needed During AI Training) -->
+        <div class="nav-section-title" style="margin-top:8px;">7. SYSTEM</div>
+        <button class="nav-item" data-tab="system-health" onclick="if(typeof loadSystemHealthPage==='function') loadSystemHealthPage();">
+          <i class="fas fa-heartbeat" style="color:#10b981;"></i> System Health
+        </button>
+        <button class="nav-item" data-tab="implementation-status" onclick="if(typeof loadImplementationStatusPage==='function') loadImplementationStatusPage();">
+          <i class="fas fa-clipboard-check" style="color:#6366f1;"></i> Implementation &amp; Status
+        </button>
         <a href="https://gcm.enterprises/admin/documents.php" target="_blank" class="nav-item" style="display:none;">GCM Corporate ERP</a>
       </nav>
 
@@ -145,6 +180,9 @@
             </span>
             <button class="btn btn-xs btn-outline" onclick="openProfileSecurityModal()" style="color:#60a5fa; border-color:rgba(96,165,250,0.35); padding:2px 8px; font-size:11px; margin-left:6px;" title="Profile &amp; Password Security">
               <i class="fas fa-user-shield"></i> Profile
+            </button>
+            <button class="btn btn-xs btn-outline" id="global-notif-bell" onclick="openGlobalNotificationModal()" style="color:#fbbf24; border-color:rgba(251,191,36,0.4); padding:2px 8px; font-size:11px; margin-left:4px;" title="Notification Center">
+              <i class="fas fa-bell"></i> <span id="global-notif-count">0</span>
             </button>
             <button class="btn btn-xs btn-outline" onclick="openLoggedDevicesModal()" style="color:#34d399; border-color:rgba(52,211,153,0.35); padding:2px 8px; font-size:11px; margin-left:4px;" title="Logged-in Devices">
               <i class="fas fa-laptop-code"></i> Devices
@@ -1463,58 +1501,22 @@
 
           <!-- Subtab: gcm.enterprises Official Estimations, Cash Bills, GST Invoices & WhatsApp Share -->
           <div id="gcm-ai-sub-estimations" class="gcm-ai-subpanel" style="display:none;">
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(340px, 1fr)); gap:16px;">
+            <div style="display:grid; grid-template-columns:1fr 1.35fr; gap:16px; align-items:start;">
               <div class="studio-panel-card">
-                <h4><i class="fas fa-file-signature" style="color:#10b981;"></i> Create Official gcm.enterprises Estimation / Bill &amp; Share on WhatsApp</h4>
-                <p class="studio-panel-desc">Generates the exact gcm.enterprises document (with UPI QR, Bank Details, Terms &amp; Stamp) and sends it directly to the customer on WhatsApp.</p>
-                <div style="display:grid; gap:10px;">
-                  <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-                    <div>
-                      <label style="font-size:12px; font-weight:600;">Document Type</label>
-                      <select id="est-doc-type" class="form-control">
-                        <option value="estimation">Official Estimation</option>
-                        <option value="bill">Cash Bill (Small / Non-GST)</option>
-                        <option value="tax_invoice">GST Tax Invoice (Company / Supply)</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label style="font-size:12px; font-weight:600;">Order Mode</label>
-                      <select id="est-subtype" class="form-control" onchange="onEstSubtypeChange()">
-                        <option value="supply_installation">Supply + Installation</option>
-                        <option value="supply_only">Supply Only (Mandatory GST + E-Way Bill — 5% Nets/Grass, 18% Grills/Hangers)</option>
-                        <option value="normal">Standard / Custom</option>
-                      </select>
-                    </div>
-                  </div>
-                  <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-                    <input id="est-cust-name" class="form-control" placeholder="Customer / Company Name *">
-                    <input id="est-cust-phone" class="form-control" placeholder="WhatsApp Number (e.g. 9876543210) *">
-                  </div>
-                  <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-                    <input id="est-cust-address" class="form-control" placeholder="Site Address / City" value="Hyderabad, Telangana">
-                    <input id="est-cust-gstin" class="form-control" placeholder="Customer GSTIN (if Company / GST Bill)">
-                  </div>
-                  <div style="display:grid; grid-template-columns:2fr 1fr 1fr 1fr; gap:6px; align-items:center;">
-                    <input id="est-item-desc" class="form-control" placeholder="Product (e.g. 3mm SS316 Invisible Grill)">
-                    <input id="est-item-qty" type="number" class="form-control" placeholder="Qty/SFT" value="100">
-                    <input id="est-item-unit" class="form-control" placeholder="Unit" value="SQFT">
-                    <input id="est-item-rate" type="number" class="form-control" placeholder="Rate" value="180">
-                  </div>
-                  <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; align-items:center;">
-                    <input id="est-part-payment" type="number" class="form-control" placeholder="Part Payment / Advance Collected (optional)" value="0">
-                    <label style="display:flex; align-items:center; gap:6px; font-size:13px; font-weight:600; margin:0;">
-                      <input id="est-is-gst" type="checkbox" style="width:auto;"> Include GST (Auto 5% / 18% per HSN)
-                    </label>
-                  </div>
-                  <textarea id="est-terms" class="form-control" rows="3" placeholder="Terms & Conditions (1 per line)"></textarea>
-                  <label style="display:flex; align-items:center; gap:6px; font-size:13px; font-weight:600; margin:0;">
-                    <input id="est-send-wa" type="checkbox" checked style="width:auto;"> Send Official Link &amp; Summary Directly on WhatsApp
-                  </label>
-                  <button type="button" class="btn btn-green" id="est-create-btn" onclick="createAndShareGcmDoc()">
-                    <i class="fab fa-whatsapp"></i> Create in gcm.enterprises &amp; Share
+                <h4><i class="fas fa-building" style="color:#10b981;"></i> Direct Internal gcm.enterprises Bridge</h4>
+                <p class="studio-panel-desc" style="line-height:1.6;">
+                  ఎస్టిమేషన్లు మరియు బిల్లులు నేరుగా <strong>gcm.enterprises</strong> లోనే తయారు చేయాలి (ఇక్కడ మాన్యువల్ ఎడిట్ బాక్సులు ఉండవు).<br>
+                  అక్కడ తయారు చేసిన తర్వాత <strong>Sync</strong> నొక్కితే, ఇక్కడి నుంచే అధికారిక PDF జనరేట్ చేసి కస్టమర్‌కు WhatsApp లో పంపవచ్చు.
+                </p>
+                <div style="display:grid; gap:10px; margin-top:12px;">
+                  <a href="https://gcm.enterprises/admin/documents.php" target="_blank" class="btn btn-green" style="text-align:center; justify-content:center;">
+                    <i class="fas fa-external-link-alt"></i> Open gcm.enterprises Estimation Builder &rarr;
+                  </a>
+                  <button type="button" class="btn btn-primary" onclick="loadGcmDocsReference()">
+                    <i class="fas fa-sync"></i> Sync Latest Estimations &amp; Bills
                   </button>
-                  <div id="est-result-box" style="display:none; padding:10px 12px; background:#ecfdf5; border:1px solid #10b981; border-radius:8px; font-size:13px;"></div>
                 </div>
+                <div id="est-result-box" style="display:none; margin-top:12px; padding:10px 12px; background:#ecfdf5; border:1px solid #10b981; border-radius:8px; font-size:13px;"></div>
               </div>
 
               <div class="studio-panel-card">
@@ -1523,7 +1525,7 @@
                   <button type="button" class="btn btn-sm btn-outline" onclick="loadGcmDocsReference()"><i class="fas fa-sync"></i> Sync</button>
                 </div>
                 <div id="gcm-docs-ref-summary" style="font-size:12.5px; color:#475569; margin-bottom:10px;">Loading gcm.enterprises documents (Turnkey excluded)...</div>
-                <div id="gcm-docs-ref-list" style="max-height:420px; overflow-y:auto; display:grid; gap:8px;"></div>
+                <div id="gcm-docs-ref-list" style="max-height:460px; overflow-y:auto; display:grid; gap:8px;"></div>
               </div>
             </div>
           </div>
@@ -1815,6 +1817,136 @@
         </div>
       </div>
       </div>
+      <!-- DEDICATED CALL RECORDINGS & ERROR HIGHLIGHTS PAGE -->
+      <section id="tab-call-recordings" class="tab-panel">
+        <div class="section-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
+          <div>
+            <h2 style="margin:0; font-size:20px; color:#0f172a;"><i class="fas fa-headphones" style="color:#ec4899;"></i> Call Recordings, Caller History &amp; Error Highlights</h2>
+            <p style="margin:4px 0 0; font-size:13px; color:#475569;">ప్రతి కాల్ రికార్డింగ్, కస్టమర్ పేరు/నంబర్/పాత కాల్స్, నోట్స్ మరియు AI ఎక్కడ ఆగిపోయింది / తడబడింది / నాయిస్‌కి కట్ అయింది అనే వివరాలు.</p>
+          </div>
+          <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+            <label style="display:flex; align-items:center; gap:6px; font-size:12.5px; color:#475569; cursor:pointer; background:#fff; padding:6px 10px; border:1px solid #e2e8f0; border-radius:8px;">
+              <input type="checkbox" id="rec-show-zero-toggle" onchange="loadDedicatedCallRecordingsPage()" style="width:auto;">
+              Show 0s empty pings (<span id="rec-zero-count">0</span>)
+            </label>
+            <button type="button" class="btn btn-primary" onclick="runPendingRecordingAuditNow().then(()=>loadDedicatedCallRecordingsPage())">
+              <i class="fas fa-bolt"></i> Audit Pending Recordings &amp; Scan Doubts
+            </button>
+          </div>
+        </div>
+
+        <div id="rec-17-filters" style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;"></div>
+        <div id="rec-page-stats-bar" style="margin-bottom:14px; padding:12px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; font-size:13px; color:#1e293b;">
+          Loading recording audit stats...
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1.15fr; gap:16px; align-items:start;">
+          <div class="studio-panel-card" style="padding:12px;">
+            <h4 style="margin:0 0 10px;"><i class="fas fa-list" style="color:#6366f1;"></i> Recorded Calls (Real Conversations)</h4>
+            <div id="rec-page-list" style="max-height:70vh; overflow-y:auto; display:grid; gap:8px;">
+              <div style="color:#64748b; padding:12px;">Loading recordings...</div>
+            </div>
+          </div>
+
+          <div class="studio-panel-card" id="rec-page-detail-card" style="position:sticky; top:16px; padding:14px;">
+            <h4 style="margin:0 0 8px;"><i class="fas fa-waveform" style="color:#ec4899;"></i> Call Timeline, Audio &amp; Error Inspector</h4>
+            <div id="rec-page-detail-box" style="color:#64748b; font-size:13px;">
+              ఎడమవైపు ఉన్న ఏదైనా కాల్‌పై క్లిక్ చేస్తే ఆడియో ప్లేయర్, కస్టమర్ వివరాలు, గ్యాప్స్ &amp; ఎర్రర్ హైలైట్స్ ఇక్కడ కనిపిస్తాయి.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- AGENTS & COLLABORATION PAGE -->
+      <section id="tab-agents-collab" class="tab-panel">
+        <div class="section-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+          <div>
+            <h2 style="margin:0; font-size:20px; color:#0f172a;"><i class="fas fa-users-cog" style="color:#8b5cf6;"></i> 24-Agent Registry &amp; Structured Collaboration</h2>
+            <p style="margin:4px 0 0; font-size:13px; color:#475569;">Configured vs Active agents, logical review roles, and auditable post-call collaboration records.</p>
+          </div>
+          <button type="button" class="btn btn-primary" onclick="loadAgentsCollabPage()"><i class="fas fa-sync"></i> Refresh</button>
+        </div>
+        <div id="agents-collab-body" style="display:grid; gap:14px;">Loading agents registry...</div>
+      </section>
+
+      <!-- KNOWLEDGE COVERAGE MATRIX PAGE -->
+      <section id="tab-knowledge-coverage" class="tab-panel">
+        <div class="section-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+          <div>
+            <h2 style="margin:0; font-size:20px; color:#0f172a;"><i class="fas fa-th-list" style="color:#0ea5e9;"></i> 50-Area Business Knowledge Coverage</h2>
+            <p style="margin:4px 0 0; font-size:13px; color:#475569;">Formula-based coverage across all 50 GCM Enterprises products, installation, transport &amp; pricing areas.</p>
+          </div>
+          <button type="button" class="btn btn-primary" onclick="loadKnowledgeCoveragePage()"><i class="fas fa-sync"></i> Refresh</button>
+        </div>
+        <div id="knowledge-coverage-body" style="display:grid; gap:14px;">Loading 50-area coverage matrix...</div>
+      </section>
+
+      <!-- AI RESOURCE REQUESTS PAGE -->
+      <section id="tab-resource-requests" class="tab-panel">
+        <div class="section-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+          <div>
+            <h2 style="margin:0; font-size:20px; color:#0f172a;"><i class="fas fa-box-open" style="color:#f59e0b;"></i> AI Resource Requests Center</h2>
+            <p style="margin:4px 0 0; font-size:13px; color:#475569;">Missing policies, spec sheets, or pricing documents requested by AI agents with owner actions.</p>
+          </div>
+          <button type="button" class="btn btn-primary" onclick="loadResourceRequestsPage()"><i class="fas fa-sync"></i> Refresh</button>
+        </div>
+        <div id="resource-requests-body" style="display:grid; gap:10px;">Loading resource requests...</div>
+      </section>
+
+      <!-- 19-STAGE SALES PIPELINE PAGE -->
+      <section id="tab-sales-pipeline" class="tab-panel">
+        <div class="section-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+          <div>
+            <h2 style="margin:0; font-size:20px; color:#0f172a;"><i class="fas fa-funnel-dollar" style="color:#10b981;"></i> 19-Stage Sales Pipeline</h2>
+            <p style="margin:4px 0 0; font-size:13px; color:#475569;">Full enquiry-to-installation &amp; after-sales stage tracking.</p>
+          </div>
+          <button type="button" class="btn btn-primary" onclick="loadSalesPipelinePage()"><i class="fas fa-sync"></i> Refresh</button>
+        </div>
+        <div id="sales-pipeline-body" style="display:grid; gap:12px;">Loading sales pipeline...</div>
+      </section>
+
+      <!-- MISSED SALES OPPORTUNITIES PAGE -->
+      <section id="tab-missed-opportunities" class="tab-panel">
+        <div class="section-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+          <div>
+            <h2 style="margin:0; font-size:20px; color:#0f172a;"><i class="fas fa-exclamation-triangle" style="color:#ef4444;"></i> Missed Sales Opportunities</h2>
+            <p style="margin:4px 0 0; font-size:13px; color:#475569;">Unclosed calls where AI missed closing steps, measurements, or follow-up.</p>
+          </div>
+          <button type="button" class="btn btn-primary" onclick="loadMissedOpportunitiesPage()"><i class="fas fa-sync"></i> Refresh</button>
+        </div>
+        <div id="missed-opportunities-body" style="display:grid; gap:10px;">Loading missed opportunities...</div>
+      </section>
+
+      <!-- SYSTEM HEALTH PAGE -->
+      <section id="tab-system-health" class="tab-panel">
+        <div class="section-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+          <div>
+            <h2 style="margin:0; font-size:20px; color:#0f172a;"><i class="fas fa-heartbeat" style="color:#10b981;"></i> Real-Time System Health &amp; Worker Observability</h2>
+            <p style="margin:4px 0 0; font-size:13px; color:#475569;">Live VPS CPU/RAM/Disk, SQLite, Gemini API, ffprobe, and 15-minute autonomous worker heartbeat (no hardcoded statuses).</p>
+          </div>
+          <button type="button" class="btn btn-primary" onclick="loadSystemHealthPage()"><i class="fas fa-sync"></i> Refresh Health</button>
+        </div>
+        <div id="sys-health-body" style="display:grid; gap:14px;">Loading real system health...</div>
+      </section>
+
+      <!-- IMPLEMENTATION & VERIFICATION STATUS PAGE -->
+      <section id="tab-implementation-status" class="tab-panel">
+        <div class="section-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+          <div>
+            <h2 style="margin:0; font-size:20px; color:#0f172a;"><i class="fas fa-clipboard-check" style="color:#6366f1;"></i> Implementation &amp; Verification Status</h2>
+            <p style="margin:4px 0 0; font-size:13px; color:#475569;">Sourced directly from <code>/docs/chatgcm_requirements.json</code>. Failed or unexecuted checks are never hidden.</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm btn-outline" onclick="exportImplStatus('csv')"><i class="fas fa-file-csv"></i> Download CSV</button>
+            <button type="button" class="btn btn-sm btn-outline" onclick="exportImplStatus('json')"><i class="fas fa-file-code"></i> Download JSON</button>
+            <button type="button" class="btn btn-sm btn-primary" onclick="exportImplStatus('pending')"><i class="fas fa-copy"></i> Copy Pending</button>
+          </div>
+        </div>
+        <div id="impl-status-summary" style="margin-bottom:12px;">Loading counts...</div>
+        <div id="impl-status-filters" style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px;"></div>
+        <div id="impl-status-table" style="overflow-x:auto; background:#fff; border:1px solid #e2e8f0; border-radius:10px;"></div>
+      </section>
+
     </main>
   </div>
 

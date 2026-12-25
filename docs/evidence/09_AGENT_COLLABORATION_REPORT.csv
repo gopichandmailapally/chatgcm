@@ -1,0 +1,165 @@
+Record Type,Agent / Review ID,Agent Name,Role / Domain,Language / Status,Detail / Rule,Timestamp
+SPECIALIST_AGENT,AGT-GOPICHAND,Gopichand Mailapally,ADMIN,ONLINE,"Languages: te,en,hi,ta,kn,ml",2026-09-26 00:23:23
+SPECIALIST_AGENT,AGT-REG-50,Ananya Sharma (EN • Active Caller),LEAD_AI_AGENT,ONLINE,"Languages: te,en,hi,ta,kn,ml",2026-12-24 04:07:21
+SPECIALIST_AGENT,AGT-REG-54,Priya Tiwari (HI • Active Caller),LEAD_AI_AGENT,ONLINE,"Languages: te,en,hi,ta,kn,ml",2026-12-24 04:07:21
+SPECIALIST_AGENT,AGT-REG-62,Sahana Gowda (KN • Active Caller),LEAD_AI_AGENT,ONLINE,"Languages: te,en,hi,ta,kn,ml",2026-12-24 04:07:21
+SPECIALIST_AGENT,AGT-REG-66,Meera Nair (ML • Active Caller),LEAD_AI_AGENT,ONLINE,"Languages: te,en,hi,ta,kn,ml",2026-12-24 04:07:21
+SPECIALIST_AGENT,AGT-REG-58,Nandini Sundaram (TA • Active Caller),LEAD_AI_AGENT,ONLINE,"Languages: te,en,hi,ta,kn,ml",2026-12-24 04:07:21
+SPECIALIST_AGENT,AGT-REG-46,Lalitha Devi (TE • Active Caller),LEAD_AI_AGENT,ONLINE,"Languages: te,en,hi,ta,kn,ml",2026-12-24 04:07:21
+SPECIALIST_AGENT,AGT-REG-51,Meghana Kulkarni (EN • Note-Taker),AI_AGENT,ONLINE,"Languages: te,en,hi,ta,kn,ml",2026-12-24 04:07:21
+SPECIALIST_AGENT,AGT-REG-52,Rohan Kulkarni (EN • Active Caller),AI_AGENT,ONLINE,"Languages: te,en,hi,ta,kn,ml",2026-12-24 04:07:21
+SPECIALIST_AGENT,AGT-REG-53,Aditya Joshi (EN • Note-Taker),AI_AGENT,ONLINE,"Languages: te,en,hi,ta,kn,ml",2026-12-24 04:07:21
+SPECIALIST_AGENT,AGT-REG-55,Neha Gupta (HI • Note-Taker),AI_AGENT,ONLINE,"Languages: te,en,hi,ta,kn,ml",2026-12-24 04:07:21
+SPECIALIST_AGENT,AGT-REG-56,Rahul Sharma (HI • Active Caller),AI_AGENT,ONLINE,"Languages: te,en,hi,ta,kn,ml",2026-12-24 04:07:21
+SPECIALIST_AGENT,AGT-REG-57,Amit Verma (HI • Note-Taker),AI_AGENT,ONLINE,"Languages: te,en,hi,ta,kn,ml",2026-12-24 04:07:21
+SPECIALIST_AGENT,AGT-REG-63,Rashmi Hegde (KN • Note-Taker),AI_AGENT,ONLINE,"Languages: te,en,hi,ta,kn,ml",2026-12-24 04:07:21
+SPECIALIST_AGENT,AGT-REG-64,Darshan Gowda (KN • Active Caller),AI_AGENT,ONLINE,"Languages: te,en,hi,ta,kn,ml",2026-12-24 04:07:21
+SPECIALIST_AGENT,AGT-REG-65,Chetan Kulkarni (KN • Note-Taker),AI_AGENT,ONLINE,"Languages: te,en,hi,ta,kn,ml",2026-12-24 04:07:21
+SPECIALIST_AGENT,AGT-REG-67,Lakshmi Menon (ML • Note-Taker),AI_AGENT,ONLINE,"Languages: te,en,hi,ta,kn,ml",2026-12-24 04:07:21
+SPECIALIST_AGENT,AGT-REG-68,Arun Pillai (ML • Active Caller),AI_AGENT,ONLINE,"Languages: te,en,hi,ta,kn,ml",2026-12-24 04:07:21
+SPECIALIST_AGENT,AGT-REG-69,Nithin Varghese (ML • Note-Taker),AI_AGENT,ONLINE,"Languages: te,en,hi,ta,kn,ml",2026-12-24 04:07:21
+SPECIALIST_AGENT,AGT-REG-59,Keerthana Subramanian (TA • Note-Taker),AI_AGENT,ONLINE,"Languages: te,en,hi,ta,kn,ml",2026-12-24 04:07:21
+SPECIALIST_AGENT,AGT-REG-60,Aravind Krishnan (TA • Active Caller),AI_AGENT,ONLINE,"Languages: te,en,hi,ta,kn,ml",2026-12-24 04:07:21
+SPECIALIST_AGENT,AGT-REG-61,Karthikeyan Natarajan (TA • Note-Taker),AI_AGENT,ONLINE,"Languages: te,en,hi,ta,kn,ml",2026-12-24 04:07:21
+SPECIALIST_AGENT,AGT-REG-47,Padma Priya (TE • Note-Taker),AI_AGENT,ONLINE,"Languages: te,en,hi,ta,kn,ml",2026-12-24 04:07:21
+SPECIALIST_AGENT,AGT-REG-48,Srinivasulu (TE • Active Caller),AI_AGENT,ONLINE,"Languages: te,en,hi,ta,kn,ml",2026-12-24 04:07:21
+SPECIALIST_AGENT,AGT-REG-49,Ramesh Babu (TE • Note-Taker),AI_AGENT,ONLINE,"Languages: te,en,hi,ta,kn,ml",2026-12-24 04:07:21
+CALL_PEER_REVIEW,IMP-MY36TRDA,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 16:11:14
+CALL_PEER_REVIEW,IMP-MY36TRD4,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 16:11:14
+CALL_PEER_REVIEW,IMP-MY36TRCU,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 16:11:14
+CALL_PEER_REVIEW,IMP-MY36TRCM,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 16:11:14
+CALL_PEER_REVIEW,IMP-MY36TRCH,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 16:11:14
+CALL_PEER_REVIEW,IMP-MY36TRCC,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 16:11:14
+CALL_PEER_REVIEW,IMP-MY36TRC9,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 16:11:14
+CALL_PEER_REVIEW,IMP-MY36TRC3,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 16:11:14
+CALL_PEER_REVIEW,IMP-MY36TRBZ,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 16:11:14
+CALL_PEER_REVIEW,IMP-MY36TRBV,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 16:11:14
+CALL_PEER_REVIEW,IMP-MY36TRBS,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 16:11:14
+CALL_PEER_REVIEW,IMP-MY36TRBO,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 16:11:14
+CALL_PEER_REVIEW,IMP-MY36TRBJ,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 16:11:14
+CALL_PEER_REVIEW,IMP-MY36TRBH,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 16:11:14
+CALL_PEER_REVIEW,IMP-MY36TRBE,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 16:11:14
+CALL_PEER_REVIEW,IMP-MY36TRB9,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 16:11:14
+CALL_PEER_REVIEW,IMP-MY36TRB0,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 16:11:14
+CALL_PEER_REVIEW,IMP-MY36TRAR,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 16:11:14
+CALL_PEER_REVIEW,IMP-MY36GTY0,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 16:01:11
+CALL_PEER_REVIEW,IMP-MY36GTXT,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 16:01:11
+CALL_PEER_REVIEW,IMP-MY36GTXL,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 16:01:11
+CALL_PEER_REVIEW,IMP-MY36ASQK,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 15:56:29
+CALL_PEER_REVIEW,IMP-MY36ASQE,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 15:56:29
+CALL_PEER_REVIEW,IMP-MY36ASQ8,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 15:56:29
+CALL_PEER_REVIEW,IMP-MY36676O,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 15:52:55
+CALL_PEER_REVIEW,IMP-MY36676K,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 15:52:55
+CALL_PEER_REVIEW,IMP-MY36676E,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 15:52:54
+CALL_PEER_REVIEW,IMP-MY35MWQS,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 15:37:55
+CALL_PEER_REVIEW,IMP-MY35MWQN,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 15:37:55
+CALL_PEER_REVIEW,IMP-MY35MWQF,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 15:37:54
+CALL_PEER_REVIEW,IMP-MY353MAT,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 15:22:55
+CALL_PEER_REVIEW,IMP-MY353MAO,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 15:22:55
+CALL_PEER_REVIEW,IMP-MY353MAE,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 15:22:54
+CALL_PEER_REVIEW,IMP-MY34KBUT,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 15:07:55
+CALL_PEER_REVIEW,IMP-MY34KBUN,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 15:07:55
+CALL_PEER_REVIEW,IMP-MY34KBUE,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 15:07:54
+CALL_PEER_REVIEW,IMP-MY3411EN,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 14:52:55
+CALL_PEER_REVIEW,IMP-MY3411EJ,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 14:52:55
+CALL_PEER_REVIEW,IMP-MY3411EE,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 14:52:54
+CALL_PEER_REVIEW,IMP-MY33HQYU,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 14:37:55
+CALL_PEER_REVIEW,IMP-MY33HQYN,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 14:37:55
+CALL_PEER_REVIEW,IMP-MY33HQYD,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 14:37:54
+CALL_PEER_REVIEW,IMP-MY32YGIY,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 14:22:55
+CALL_PEER_REVIEW,IMP-MY32YGIR,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 14:22:55
+CALL_PEER_REVIEW,IMP-MY32YGIF,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 14:22:54
+CALL_PEER_REVIEW,IMP-MY32F62S,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 14:07:55
+CALL_PEER_REVIEW,IMP-MY32F62L,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 14:07:55
+CALL_PEER_REVIEW,IMP-MY32F62C,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 14:07:54
+CALL_PEER_REVIEW,IMP-MY31VVMI,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 13:52:55
+CALL_PEER_REVIEW,IMP-MY31VVMF,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 13:52:54
+CALL_PEER_REVIEW,IMP-MY31VVMC,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 13:52:54
+CALL_PEER_REVIEW,IMP-MY31CL6K,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 13:37:55
+CALL_PEER_REVIEW,IMP-MY31CL6H,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 13:37:55
+CALL_PEER_REVIEW,IMP-MY31CL6C,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 13:37:54
+CALL_PEER_REVIEW,IMP-MY30TXVW,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 13:23:25
+CALL_PEER_REVIEW,IMP-MY30TXVU,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 13:23:25
+CALL_PEER_REVIEW,IMP-MY30TXVO,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 13:23:24
+CALL_PEER_REVIEW,IMP-MY30PN1E,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 13:20:04
+CALL_PEER_REVIEW,IMP-MY30PN0W,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 13:20:04
+CALL_PEER_REVIEW,IMP-MY30PN0C,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 13:20:04
+CALL_PEER_REVIEW,IMP-MY30GOUS,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 13:13:06
+CALL_PEER_REVIEW,IMP-MY30GOUP,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 13:13:06
+CALL_PEER_REVIEW,IMP-MY30GOUH,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 13:13:06
+CALL_PEER_REVIEW,IMP-MY30DIZ1,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 13:10:39
+CALL_PEER_REVIEW,IMP-MY30DIYV,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 13:10:39
+CALL_PEER_REVIEW,IMP-MY30DIYO,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 13:10:39
+CALL_PEER_REVIEW,IMP-MY30C1AW,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 13:09:29
+CALL_PEER_REVIEW,IMP-MY30C1AO,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 13:09:29
+CALL_PEER_REVIEW,IMP-MY30C1AI,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 13:09:29
+CALL_PEER_REVIEW,IMP-MY3043QB,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 13:03:19
+CALL_PEER_REVIEW,IMP-MY3043Q4,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 13:03:19
+CALL_PEER_REVIEW,IMP-MY3043PW,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 13:03:19
+CALL_PEER_REVIEW,IMP-MY2ZWMXX,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 12:57:31
+CALL_PEER_REVIEW,IMP-MY2ZWMXP,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 12:57:31
+CALL_PEER_REVIEW,IMP-MY2ZWMXH,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 12:57:31
+CALL_PEER_REVIEW,IMP-MY2ZWMX5,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 12:57:31
+CALL_PEER_REVIEW,IMP-MY2ZWMWW,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 12:57:31
+CALL_PEER_REVIEW,IMP-MY2ZWMWR,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 12:57:31
+CALL_PEER_REVIEW,IMP-MY2ZWMWH,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 12:57:31
+CALL_PEER_REVIEW,IMP-MY2ZWMW4,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 12:57:31
+CALL_PEER_REVIEW,IMP-MY2ZWMVT,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 12:57:31
+CALL_PEER_REVIEW,IMP-MY2ZWMVH,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 12:57:31
+CALL_PEER_REVIEW,IMP-MY2ZWMUY,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 12:57:31
+CALL_PEER_REVIEW,IMP-MY2ZWMUM,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 12:57:31
+CALL_PEER_REVIEW,IMP-MY2ZWMUC,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 12:57:31
+CALL_PEER_REVIEW,IMP-MY2ZWMU6,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 12:57:31
+CALL_PEER_REVIEW,IMP-MY2ZWMTS,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 12:57:31
+CALL_PEER_REVIEW,IMP-MY2ZVUB6,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 12:56:54
+CALL_PEER_REVIEW,IMP-MY2ZVUAX,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 12:56:54
+CALL_PEER_REVIEW,IMP-MY2ZVUAM,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 12:56:54
+CALL_PEER_REVIEW,IMP-MY2ZLVC8,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 12:49:08
+CALL_PEER_REVIEW,IMP-MY2ZLVC3,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 12:49:08
+CALL_PEER_REVIEW,IMP-MY2ZLVBS,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 12:49:08
+CALL_PEER_REVIEW,IMP-MY2ZBARC,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 12:40:55
+CALL_PEER_REVIEW,IMP-MY2ZBAR7,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 12:40:55
+CALL_PEER_REVIEW,IMP-MY2ZBAQZ,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 12:40:55
+CALL_PEER_REVIEW,IMP-MY2ZAMHI,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 12:40:24
+CALL_PEER_REVIEW,IMP-MY2ZAMG2,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 12:40:24
+CALL_PEER_REVIEW,IMP-MY2ZAMFF,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 12:40:24
+CALL_PEER_REVIEW,IMP-MY2Z8YR6,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 12:39:06
+CALL_PEER_REVIEW,IMP-MY2Z8YQT,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 12:39:06
+CALL_PEER_REVIEW,IMP-MY2Z8YQK,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 12:39:06
+CALL_PEER_REVIEW,IMP-MY2YW76F,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 12:29:11
+CALL_PEER_REVIEW,IMP-MY2YW76E,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 12:29:11
+CALL_PEER_REVIEW,IMP-MY2YW768,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 12:29:11
+CALL_PEER_REVIEW,IMP-MY2YQJF5,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 12:24:47
+CALL_PEER_REVIEW,IMP-MY2YQJF1,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 12:24:47
+CALL_PEER_REVIEW,IMP-MY2YQJET,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 12:24:47
+CALL_PEER_REVIEW,IMP-MY2YCB4Y,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 12:13:43
+CALL_PEER_REVIEW,IMP-MY2YCB4U,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 12:13:43
+CALL_PEER_REVIEW,IMP-MY2YCB4M,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 12:13:43
+CALL_PEER_REVIEW,IMP-MY2Y422Z,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 12:07:18
+CALL_PEER_REVIEW,IMP-MY2Y422L,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 12:07:18
+CALL_PEER_REVIEW,IMP-MY2Y4227,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 12:07:18
+CALL_PEER_REVIEW,IMP-MY2Y2X3F,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 12:06:25
+CALL_PEER_REVIEW,IMP-MY2Y2X2W,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 12:06:25
+CALL_PEER_REVIEW,IMP-MY2Y2X29,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 12:06:24
+CALL_PEER_REVIEW,IMP-MY2XY0SM,Lalitha (Aoede),Post-Call Autonomous Panel,incomplete_single_turn,,2026-12-25 12:02:36
+CALL_PEER_REVIEW,IMP-MY2XY0SB,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 12:02:36
+CALL_PEER_REVIEW,IMP-MY2XY0S2,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 12:02:36
+CALL_PEER_REVIEW,IMP-MY2XFDHV,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 11:48:06
+CALL_PEER_REVIEW,IMP-MY2XFDHN,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 11:48:06
+CALL_PEER_REVIEW,IMP-MY2XFDHF,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 11:48:06
+CALL_PEER_REVIEW,IMP-MY2XEQ5C,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 11:47:36
+CALL_PEER_REVIEW,IMP-MY2XEQ5A,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 11:47:36
+CALL_PEER_REVIEW,IMP-MY2XEQ58,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 11:47:36
+CALL_PEER_REVIEW,IMP-MY2XEQ53,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 11:47:36
+CALL_PEER_REVIEW,IMP-MY2XEQ4W,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 11:47:36
+CALL_PEER_REVIEW,IMP-MY2XD2X6,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 11:46:19
+CALL_PEER_REVIEW,IMP-MY2XD2WW,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 11:46:19
+CALL_PEER_REVIEW,IMP-MY2XD2WS,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 11:46:19
+CALL_PEER_REVIEW,IMP-MY2XCG2S,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 11:45:49
+CALL_PEER_REVIEW,IMP-MY2XCG2K,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 11:45:49
+CALL_PEER_REVIEW,IMP-MY2XCG2F,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 11:45:49
+CALL_PEER_REVIEW,IMP-MY2XCFWW,Lalitha (Aoede),Post-Call Autonomous Panel,needs_owner_resource,Avoid silence gaps (667.7s->743.5s (75.8s: Extended Dead Air (>=5s) / Processing Stall); 810.1s->872.1s (62s: Extended Dead Air (>=5s) / Processing Stall); 566.7s->608.3s (41.6s: E,2026-12-25 11:45:49
+CALL_PEER_REVIEW,IMP-MY2XCFUX,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-25 11:45:49
+CALL_PEER_REVIEW,IMP-MY2IKEF4,Lalitha (Aoede),Post-Call Autonomous Panel,self_fixed,Avoid silence gaps (83.7s->92.1s (8.4s: Extended Dead Air (>=5s) / Processing Stall); 193.5s->199.3s (5.8s: Extended Dead Air (>=5s) / Processing Stall); 166.7s->171.1s (4.4s: VAD ,2026-12-25 04:52:06
+CALL_PEER_REVIEW,IMP-MY1WARG9,Lalitha (Aoede),Post-Call Autonomous Panel,clean,,2026-12-24 18:28:45
+CALL_PEER_REVIEW,IMP-MY1WARG4,Lalitha (Aoede),Post-Call Autonomous Panel,self_fixed,"Avoid silence gaps (). Never ask caller to wait on hold; respond immediately with SFT, Name, Location, and Supply/Install mode.",2026-12-24 18:28:45

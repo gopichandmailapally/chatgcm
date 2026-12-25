@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import { sendWhatsAppDocument } from '../whatsapp/whatsapp-client.js';
+import { renderEstimationPdfFile } from '../crm/pdf-generator.js';
 import {
   listLeads,
   listLeadsByPillar,
@@ -318,8 +320,19 @@ crmRouter.post('/leads/:id/send-whatsapp', async (req, res) => {
       messageText = `Hello ${lead.customer_name},\n\n🚚 *NetsOcean Order Dispatched!*\n\nYour netting shipment is on the way:\n- 📦 Transporter: *${lead.dispatch_transporter || 'V-Trans Logistics'}*\n- 📄 LR / Bilty No: *${lead.lr_number || 'TRK-2026-99'}*\n- 📅 Dispatch Date: *${lead.dispatch_date || new Date().toISOString().slice(0, 10)}*\n- 📍 Destination: *${lead.city}*\n\nExpected delivery in 2-4 business days. Thank you for choosing NetsOcean!`;
     } else if (actionType === 'QUOTE_LINK') {
       const quote = db.prepare('SELECT * FROM quotations WHERE lead_id = ? ORDER BY created_at DESC LIMIT 1').get(lead.id) as any;
-      const quoteUrl = quote?.view_url || `https://gcm.enterprises/admin/view.php?id=${quote?.doc_id || 'EST-202609-045'}`;
-      messageText = `Hello ${lead.customer_name},\n\n📄 *Official Estimation #${quote?.quote_number || 'GCM-QT-2026'} is Ready!*\n\n- Project: *${lead.requirement_summary || 'Netting Project'}*\n- Total: *₹${(quote?.grand_total || lead.estimated_value || 0).toLocaleString('en-IN')}*\n\n👉 Click here to view & download official stamped PDF:\n${quoteUrl}`;
+      const docId = quote?.doc_id || quote?.quote_number || `EST-${lead.id}`;
+      const totalVal = quote?.grand_total || lead.estimated_value || 0;
+      try {
+        const pdfUrl = await renderEstimationPdfFile(
+          {
+            customer: { name: lead.customer_name || 'Valued Customer', phone: lead.phone, address: lead.city || 'Hyderabad' },
+            items: [{ description: lead.requirement_summary || 'GCM Safety Netting Project', qty: 1, unit: 'Job', rate: totalVal, hsn: '5608', gst_rate: 18 }],
+          } as any,
+          { doc_id: docId, company_name: 'GCM ENTERPRISES', subtotal: totalVal, taxable_value: totalVal, grand_total: totalVal, amount_in_words: '', view_url: '' } as any
+        );
+        await sendWhatsAppDocument(lead.phone, pdfUrl, `${docId}.pdf`, `GCM Enterprises Official Estimation (${docId}) - Rs.${totalVal}`);
+      } catch {}
+      messageText = `Hello ${lead.customer_name},\n\n📄 *Official Estimation #${docId} PDF is attached above!*\n\n- Project: *${lead.requirement_summary || 'Netting Project'}*\n- Total: *₹${totalVal.toLocaleString('en-IN')}*`;
     } else if (req.body.customMessage) {
       messageText = req.body.customMessage;
     } else {

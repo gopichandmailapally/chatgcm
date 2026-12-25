@@ -1,0 +1,8 @@
+ID,Status,Description,Evidence
+CALL-005,PARTIALLY IMPLEMENTED,Separate customer/AI tracks or speaker-labeled playback,Combined WAV playback + speaker-separated turns active; true live SIP dual-channel customer/AI track split pending Exotel/SIP trunk
+VOICE-003,PARTIALLY IMPLEMENTED,Fix false interruption from background noise,Adaptive noiseFloor + bargeInFrames>=8 in unified-voice-core.ts; field calibration ongoing
+VOICE-004,PARTIALLY IMPLEMENTED,Genuine interruption context preservation,Handled via Gemini Live barge-in; needs noisy-room test verification
+VOICE-005,PARTIALLY IMPLEMENTED,False interruption recovery without restarting script,echo/noise guard logs ignored interruptions; resume-from-point needs tuning
+VOICE-006,PARTIALLY IMPLEMENTED,Controlled 18-scenario voice testing suite,"1,000-case deterministic text-prompt simulation passed (1000/1000); live 18-scenario PSTN audio suite pending SIP trunk"
+TEST-005,PARTIALLY IMPLEMENTED,Mandatory billing & WhatsApp integration test,Verified endpoint & PDF renderer; live WA send skipped without test approval
+DEPLOY-003,BLOCKED,Disclose external SIP trunk status without blocking independent modules,External PSTN SIP trunk (Jio/VI/Exotel KYC) depends on provider activation; internal SIP/WebRTC & Exotel trial active

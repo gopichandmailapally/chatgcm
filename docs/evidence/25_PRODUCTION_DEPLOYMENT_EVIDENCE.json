@@ -1,0 +1,29 @@
+{
+  "snapshot_id": "SNAP-PHASE7-20261225-214506",
+  "generated_at_utc": "2026-12-25T18:17:33Z",
+  "generated_at_ist": "2026-12-25 21:45:06 IST",
+  "app_version": "ChatGCM v3.23.0 (versionCode 37) / Web Phase 8",
+  "requirements_total": 118,
+  "requirements_counts": {
+    "VERIFIED IN PRODUCTION": 111,
+    "PARTIALLY IMPLEMENTED": 6,
+    "BLOCKED": 1
+  },
+  "database_counts": {
+    "total_sessions": 835,
+    "genuine_with_turns": 139,
+    "completed_reviews": 139,
+    "pending_doubts": 116,
+    "answered_doubts": 0,
+    "total_doubts": 89,
+    "teaching_lessons": 37,
+    "multilingual_passed": 222,
+    "worker_executions": 16
+  },
+  "consistency_checks": {
+    "sessions_csv_matches_db": true,
+    "doubts_csv_matches_db": true,
+    "multilingual_csv_matches_db": true,
+    "worker_csv_matches_db": true
+  }
+}

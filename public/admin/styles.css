@@ -3607,3 +3607,61 @@ h1, h2, h3, h4, h5, strong, b, th, .top-bar h1, .nav-item, .btn, .wa-thread-name
   from { width: 100%; }
   to { width: 0%; }
 }
+
+/* ==========================================================================
+   2026-2027 APPLE LIQUID GLASS + UNIVERSAL HOVER & MICRO-INTERACTIONS
+   ========================================================================== */
+body {
+  background: radial-gradient(circle at 12% 8%, rgba(56, 189, 248, 0.12), transparent 36%),
+              radial-gradient(circle at 88% 16%, rgba(139, 92, 246, 0.10), transparent 38%),
+              radial-gradient(circle at 50% 92%, rgba(16, 185, 129, 0.08), transparent 42%),
+              #eef2ff !important;
+}
+
+.card, .stat-card, .panel, .modal-content, .crm-card, .glass-panel {
+  background: rgba(255, 255, 255, 0.78) !important;
+  backdrop-filter: blur(22px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(180%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.72) !important;
+  box-shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.24s ease !important;
+}
+
+.card:hover, .stat-card:hover, .crm-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 18px 38px -12px rgba(37, 99, 235, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+  border-color: rgba(59, 130, 246, 0.38) !important;
+}
+
+button, .btn, a.btn {
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, filter 0.2s ease, background-color 0.2s ease !important;
+  position: relative;
+}
+
+button:hover:not(:disabled), .btn:hover:not(:disabled), a.btn:hover {
+  transform: translateY(-1.5px) scale(1.015);
+  box-shadow: 0 10px 22px -6px rgba(37, 99, 235, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
+  filter: brightness(1.04);
+}
+
+button:active:not(:disabled), .btn:active:not(:disabled) {
+  transform: translateY(0px) scale(0.985) !important;
+}
+
+.nav-item, .sidebar-link, .tab-btn, [role="tab"] {
+  transition: transform 0.18s ease, background-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease !important;
+}
+
+.nav-item:hover, .sidebar-link:hover, .tab-btn:hover, [role="tab"]:hover {
+  transform: translateX(3px);
+  background: rgba(59, 130, 246, 0.10) !important;
+  box-shadow: inset 3px 0 0 #2563eb;
+}
+
+table tbody tr {
+  transition: background-color 0.18s ease, transform 0.18s ease !important;
+}
+
+table tbody tr:hover {
+  background: rgba(239, 246, 255, 0.85) !important;
+}

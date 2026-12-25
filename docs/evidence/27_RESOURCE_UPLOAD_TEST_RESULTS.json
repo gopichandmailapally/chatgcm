@@ -1,0 +1,35 @@
+{
+  "executed_at": "2026-12-25T16:00:58Z",
+  "total_tests": 7,
+  "passed": 7,
+  "cases": [
+    {
+      "test": "reject_disallowed_extension_exe_400",
+      "passed": true
+    },
+    {
+      "test": "block_policy_override_without_owner_approval_403",
+      "passed": true
+    },
+    {
+      "test": "valid_pdf_upload_200",
+      "passed": true
+    },
+    {
+      "test": "authenticated_attachment_download_200",
+      "passed": true
+    },
+    {
+      "test": "assign_responsible_person",
+      "passed": true
+    },
+    {
+      "test": "reject_with_reason_and_reopen",
+      "passed": true
+    },
+    {
+      "test": "approve_knowledge_publication_and_link_lesson",
+      "passed": true
+    }
+  ]
+}

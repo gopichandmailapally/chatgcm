@@ -1,0 +1,28 @@
+{
+  "executed_at": "2026-12-25T16:14:32.327Z",
+  "session_id": "dual-bridge-test",
+  "duration_s": 3,
+  "interruptions_recorded": 1,
+  "test_tone_frequencies_hz": {
+    "customer_tone_hz": 300,
+    "ai_tone_hz": 600
+  },
+  "goertzel_dft_amplitudes": {
+    "customer_wav": {
+      "bytes": 48044,
+      "amp_at_300hz": 5333,
+      "amp_at_600hz": 0
+    },
+    "ai_wav": {
+      "bytes": 48044,
+      "amp_at_300hz": 0,
+      "amp_at_600hz": 5333
+    },
+    "combined_wav": {
+      "bytes": 48044,
+      "amp_at_300hz": 2667,
+      "amp_at_600hz": 2667
+    }
+  },
+  "passed": true
+}

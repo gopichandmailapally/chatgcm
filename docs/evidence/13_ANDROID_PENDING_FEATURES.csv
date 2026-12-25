@@ -1,0 +1,7 @@
+"Feature","Web Status","Android APK Status","Gap Reason"
+"Call Recordings & Errors (Caller Name, Count, Notes, Error Badges)","LIVE","LIVE (Phase 2 APK)","Synced"
+"Audit Pending Recordings Button","LIVE","LIVE (Phase 2 APK)","Synced"
+"17 Recording Filter Categories","LIVE","PENDING","Phase 3 Web feature not yet ported to CallsScreen.kt"
+"Sales Pipeline (19 Stages) & Missed Opportunities","LIVE","PENDING","Phase 3 Web feature not yet ported to Android"
+"Persistent Notification Actions & Resource Request Actions","LIVE","PENDING","Phase 3 Web feature not yet ported to Android"
+"System Health & Implementation Status Screens","LIVE","PENDING","Phase 3 Web feature not yet ported to Android"

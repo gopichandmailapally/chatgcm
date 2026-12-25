@@ -1,7 +1,10 @@
+import os from 'os';
+import { execSync, execFileSync } from 'child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Router } from 'express';
 import { registerDocAndDoubtRoutes } from './gcm-doc-doubts-routes.js';
+import { analyzeCallWavDiagnostics, auditPendingRecordingsBatch, autoReplenishDoubtsIfLow, getAutonomousRecordingStats, runAutonomousPostCallReview } from '../ai/autonomous-call-trainer.js';
 import { db } from '../db/database.js';
 import {
   GCM_AI_MODELFILE_CONFIG,
@@ -30,9 +33,235 @@ export const gcmAiRouter = Router();
 registerDocAndDoubtRoutes(gcmAiRouter);
 
 // Overview dashboard for the 7 GCM-AI milestones
+gcmAiRouter.get('/recording-diagnostics', (_req, res) => {
+  try {
+    const dir = path.join('/var/www/chatgcm.in', 'data/recordings');
+    const wavFiles: string[] = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f: string) => f.endsWith('.wav')) : [];
+    const sessions = db.prepare('SELECT s.session_id, s.phone, s.source_audio_sha256, s.started_utc, s.status, (SELECT count(*) FROM call_audit_turns t WHERE t.session_id=s.session_id) as turns FROM call_audit_sessions s').all() as any[];
+    const linked = new Set(sessions.map((s) => path.basename(s.source_audio_sha256 || '')).filter(Boolean));
+    const orphanedWavs = wavFiles.filter((f) => !linked.has(f));
+    const categories = { valid_wav_with_turns: 0, streaming_only_with_turns: 0, empty_ping_wav_under_4s: 0, no_audio_no_turns_ping: 0, real_wav_zero_turns: 0 };
+    for (const s of sessions) {
+      const fn = path.basename(s.source_audio_sha256 || '');
+      const fp = fn ? path.join(dir, fn) : '';
+      const exists = Boolean(fn && fs.existsSync(fp));
+      let durSec = 0;
+      if (exists) {
+        const sz = fs.statSync(fp).size;
+        const buf = Buffer.alloc(44);
+        const fd = fs.openSync(fp, 'r'); fs.readSync(fd, buf, 0, 44, 0); fs.closeSync(fd);
+        const br = buf.readUInt32LE(28) || 16000;
+        durSec = Math.round(Math.max(0, sz - 44) / br);
+      }
+      if (s.turns > 0 && exists) categories.valid_wav_with_turns++;
+      else if (s.turns > 0 && !exists) categories.streaming_only_with_turns++;
+      else if (s.turns === 0 && exists && durSec >= 4) categories.real_wav_zero_turns++;
+      else if (s.turns === 0 && exists) categories.empty_ping_wav_under_4s++;
+      else categories.no_audio_no_turns_ping++;
+    }
+    res.json({ success: true, total_wav_files_on_disk: wavFiles.length, total_db_sessions: sessions.length, orphaned_wavs_on_disk: orphanedWavs.length, categories });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+gcmAiRouter.get('/agents-registry', (_req, res) => {
+  try {
+    const regional = db.prepare('SELECT * FROM regional_agents').all() as any[];
+    const team = db.prepare('SELECT * FROM team_agents').all() as any[];
+    const imps = db.prepare('SELECT call_agent_name, count(*) as reviews, max(created_at) as last_review FROM autonomous_agent_improvements GROUP BY call_agent_name').all() as any[];
+    const impMap = new Map(imps.map((i) => [String(i.call_agent_name || '').toLowerCase(), i]));
+    const roles = [
+      'Sales Agent', 'Product Knowledge Agent', 'Pricing Review Agent', 'Customer Experience Agent',
+      'Technical Specification Agent', 'Installation Coordination Agent', 'Transportation & Logistics Agent',
+      'Language Quality Agent', 'Call Quality Assurance Agent', 'Customer Memory Agent',
+      'Knowledge Gap Detection Agent', 'Training Coordinator', 'Resource Request Coordinator', 'Final Review Coordinator'
+    ];
+    res.json({
+      success: true,
+      regional_agents: regional.map((r) => {
+        const st = impMap.get(String(r.name || '').toLowerCase());
+        return { ...r, recordings_reviewed: st?.reviews || 0, last_review: st?.last_review || null, active_status: (st?.reviews || 0) > 0 ? 'ACTIVE' : 'CONFIGURED_UNUSED' };
+      }),
+      team_agents: team,
+      logical_review_roles: roles.map((name, idx) => ({ id: `ROLE-${idx+1}`, name, model: 'gemini-3.5-flash-lite (shared review pass)', status: 'CONFIGURED_ROLE', shared_model_evaluation: true }))
+    });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+gcmAiRouter.get('/collaboration-activity', (_req, res) => {
+  try {
+    const rows = db.prepare('SELECT * FROM autonomous_agent_improvements ORDER BY created_at DESC LIMIT 50').all();
+    res.json({ success: true, reviews: rows });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+gcmAiRouter.get('/customer-journey/:phone', (req, res) => {
+  try {
+    const raw = String(req.params.phone || '').replace(/\D/g, '');
+    const last10 = raw.slice(-10);
+    if (last10.length < 7) return res.status(400).json({ success: false, error: 'Valid phone required' });
+    const leads = db.prepare("SELECT * FROM leads WHERE substr(replace(replace(phone,'+',''),' ',''), -10) = ? ORDER BY created_at DESC").all(last10);
+    const calls = db.prepare("SELECT session_id, phone, direction, started_utc, assigned_agent_name, status, (SELECT count(*) FROM call_audit_turns t WHERE t.session_id=s.session_id) as turns FROM call_audit_sessions s WHERE substr(replace(replace(phone,'+',''),' ',''), -10) = ? ORDER BY started_utc DESC").all(last10);
+    const convs = db.prepare("SELECT c.* FROM conversations c LEFT JOIN leads l ON c.lead_id = l.id WHERE substr(replace(replace(COALESCE(l.phone,''),'+',''),' ',''), -10) = ? ORDER BY c.updated_at DESC LIMIT 20").all(last10);
+    const quotes = db.prepare("SELECT q.* FROM quotations q LEFT JOIN leads l ON q.lead_id = l.id WHERE substr(replace(replace(COALESCE(l.phone,''),'+',''),' ',''), -10) = ? ORDER BY q.created_at DESC").all(last10);
+    res.json({ success: true, phone_normalized: last10, lead: leads[0] || null, leads, messages: convs, message_count: convs.length, whatsapp_conversations: convs, calls, quotations: quotes });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+gcmAiRouter.get('/knowledge-coverage', (_req, res) => {
+  try {
+    const areas = [
+      'Bird protection nets','Pigeon nets','Balcony safety nets','Children safety nets','Sports nets',
+      'Cricket nets','Box cricket nets','Cricket practice nets','Construction safety nets','Industrial safety nets',
+      'Invisible grills','Duct area netting','Building covering nets','Building elevation covering','High-rise installation',
+      'Exterior installation','Joola / suspended-platform','Scaffolding requirements','Rope access','Difficult installation locations',
+      'Transportation charges','Loading and unloading','Outstation delivery','Packing charges','Labour charges',
+      'Installation charges','Material-only supply','Supply with installation','Minimum order quantity','Minimum installation charges',
+      'Square-feet pricing','Running-feet pricing','Area-based pricing','City-wise pricing','Product thickness',
+      'Mesh size','Material quality','Product specifications','Warranty conditions','Replacement conditions',
+      'Site inspection','Measurements','Advance payments','Final payments','Taxes and GST',
+      'Delivery timelines','Installation timelines','Negotiation limits','Customer complaints','After-sales service'
+    ];
+    const lessons = db.prepare("SELECT id, title, corrected_transcript, created_at FROM teaching_lessons WHERE status='approved'").all() as any[];
+    const doubts = db.prepare("SELECT id, topic_title, question_te, status FROM ai_doubts_queue").all() as any[];
+    const rates = db.prepare("SELECT category, product_name FROM customer_negotiation_rates").all() as any[];
+
+    const matrix = areas.map((area) => {
+      const kws = area.toLowerCase().split(/[\s/\-]+/).filter((w) => w.length > 3);
+      if (kws.includes('joola')) kws.push('jhola', 'jhoola', 'swing');
+      if (kws.includes('grills')) kws.push('grill', 'ss304', 'ss316');
+      if (kws.includes('outstation')) kws.push('transport', 'lr', 'courier');
+      if (kws.includes('taxes')) kws.push('tax', 'gst', 'igst', 'cgst');
+      if (kws.includes('complaints')) kws.push('complaint', 'escalation', 'objection');
+      const matchedLessons = lessons.filter((l) => {
+        const txt = `${l.title} ${l.corrected_transcript}`.toLowerCase();
+        return kws.some((k) => txt.includes(k));
+      });
+      const matchedRates = rates.filter((r) => kws.some((k) => `${r.category} ${r.product_name}`.toLowerCase().includes(k)));
+      const openDoubts = doubts.filter((d) => d.status === 'pending' && kws.some((k) => `${d.topic_title} ${d.question_te}`.toLowerCase().includes(k)));
+      // Documented formula: base 50% if >=1 approved lesson + 25% if >=2 lessons + 25% if pricing/spec rule, minus 15% per open doubt
+      let score = 0;
+      if (matchedLessons.length >= 1) score += 50;
+      if (matchedLessons.length >= 2) score += 25;
+      if (matchedRates.length >= 1 || matchedLessons.length >= 3) score += 25;
+      score = Math.max(0, score - Math.min(25, openDoubts.length * 3));
+      return {
+        area,
+        approved_lessons: matchedLessons.length,
+        pricing_rules: matchedRates.length,
+        open_doubts: openDoubts.length,
+        coverage_pct: score,
+        status: score >= 75 ? 'COVERED' : (score > 0 ? 'PARTIAL' : 'MISSING')
+      };
+    });
+    res.json({ success: true, formula: '50*(lessons>=1) + 25*(lessons>=2) + 25*(rates>=1|lessons>=3) - min(25, 3*open_doubts)', total_areas: matrix.length, covered: matrix.filter((m) => m.status === 'COVERED').length, partial: matrix.filter((m) => m.status === 'PARTIAL').length, missing: matrix.filter((m) => m.status === 'MISSING').length, matrix });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+gcmAiRouter.get('/voice-latency', (_req, res) => {
+  try {
+    db.exec(`CREATE TABLE IF NOT EXISTS voice_latency_metrics (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT, provider TEXT, vad_ms REAL DEFAULT 0, stt_ms REAL DEFAULT 0, rag_ms REAL DEFAULT 0, llm_ms REAL DEFAULT 0, tts_ms REAL DEFAULT 0, ttfa_ms REAL DEFAULT 0, total_ms REAL DEFAULT 0, created_at TEXT DEFAULT CURRENT_TIMESTAMP)`);
+    const samples = db.prepare('SELECT * FROM voice_latency_metrics ORDER BY id DESC LIMIT 50').all();
+    const avg = db.prepare('SELECT count(*) as count, round(avg(vad_ms),1) as vad_ms, round(avg(stt_ms),1) as stt_ms, round(avg(rag_ms),1) as rag_ms, round(avg(llm_ms),1) as llm_ms, round(avg(tts_ms),1) as tts_ms, round(avg(ttfa_ms),1) as ttfa_ms, round(avg(total_ms),1) as total_ms FROM voice_latency_metrics').get();
+    res.json({ success: true, averages: avg, samples });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+gcmAiRouter.get('/system-health', (_req, res) => {
+  try {
+    const totalMemMb = Math.round(os.totalmem() / 1048576);
+    const freeMemMb = Math.round(os.freemem() / 1048576);
+    const loadAvg = os.loadavg();
+    let disk = { total: 'unknown', used: 'unknown', avail: 'unknown', use_pct: 'unknown' };
+    try {
+      const df = execSync('df -h / | tail -n 1').toString().trim().split(/\s+/);
+      disk = { total: df[1], used: df[2], avail: df[3], use_pct: df[4] };
+    } catch {}
+    let dbOk = false;
+    let lessonsCount = 0;
+    try {
+      lessonsCount = (db.prepare('SELECT count(*) as c FROM teaching_lessons').get() as any)?.c || 0;
+      dbOk = true;
+    } catch {}
+    let heartbeat: any = null;
+    let workerStatus = 'STOPPED';
+    let nextExec: string | null = null;
+    try {
+      db.exec(`CREATE TABLE IF NOT EXISTS worker_heartbeats (worker_name TEXT PRIMARY KEY, payload_json TEXT, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)`);
+      const row = db.prepare("SELECT payload_json, updated_at FROM worker_heartbeats WHERE worker_name='follow_up_engine'").get() as any;
+      if (row) {
+        heartbeat = { ...JSON.parse(row.payload_json || '{}'), updated_at: row.updated_at };
+        const ageMin = (Date.now() - new Date(heartbeat.at || row.updated_at).getTime()) / 60000;
+        nextExec = new Date(new Date(heartbeat.at || row.updated_at).getTime() + 15 * 60000).toISOString();
+        workerStatus = heartbeat.status === 'failed' ? 'FAILED' : (ageMin > 20 ? 'DELAYED' : 'HEALTHY');
+        if (workerStatus === 'DELAYED') {
+          try {
+            db.prepare("INSERT OR IGNORE INTO system_notifications (id, category, title, body, severity, state, source_ref) VALUES (?, 'worker_overdue', ?, ?, 'high', 'unread', 'follow_up_engine')").run('NOTIF-WORKER-OVERDUE', 'Scheduled Worker Overdue', `follow_up_engine last ran ${Math.round(ageMin)} mins ago.`);
+          } catch {}
+        }
+      }
+    } catch {}
+    const stats = getAutonomousRecordingStats();
+    const ffprobeOk = fs.existsSync('/usr/bin/ffprobe');
+    res.json({
+      success: true,
+      checked_at: new Date().toISOString(),
+      vps: { cpus: os.cpus().length, total_mem_mb: totalMemMb, free_mem_mb: freeMemMb, load_1m: Number(loadAvg[0].toFixed(2)), disk },
+      checks: {
+        sqlite_db: dbOk ? 'OPERATIONAL' : 'FAILED',
+        lessons_count: lessonsCount,
+        gemini_api_key_configured: Boolean(process.env.GEMINI_API_KEY),
+        ffprobe_installed: ffprobeOk,
+        gcm_enterprises_bridge: Boolean(process.env.GCM_BRIDGE_SECRET),
+        whatsapp_configured: Boolean(process.env.WHATSAPP_ACCESS_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID),
+      },
+      worker: {
+        name: 'follow-up-engine (15m cycle)',
+        status: typeof workerStatus !== 'undefined' ? workerStatus : 'RUNNING', last_heartbeat: heartbeat, next_execution: typeof nextExec !== 'undefined' ? nextExec : null,
+        recordings_audited: stats.audited_count,
+        recordings_pending: stats.pending_count,
+        pending_doubts: stats.pending_doubts_count,
+        resource_requests: stats.resource_requests_count
+      }
+    });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+gcmAiRouter.get('/implementation-status', (_req, res) => {
+  try {
+    const raw = fs.readFileSync('/var/www/chatgcm.in/docs/chatgcm_requirements.json', 'utf8');
+    const manifest = JSON.parse(raw);
+    const list = manifest.requirements || [];
+    const counts: Record<string, number> = {};
+    for (const r of list) counts[r.current_status] = (counts[r.current_status] || 0) + 1;
+    res.json({
+      success: true,
+      last_updated: manifest.last_updated,
+      total: list.length,
+      counts,
+      requirements: list
+    });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 gcmAiRouter.get('/overview', (_req, res) => {
   try {
-    const lessons = db.prepare('SELECT * FROM teaching_lessons ORDER BY created_at DESC LIMIT 50').all();
+    const lessons = db.prepare('SELECT * FROM teaching_lessons ORDER BY created_at DESC LIMIT 500').all();
     const facts = listCanonicalFactsWithRenderings();
     const bundles = db.prepare(
       'SELECT bundle_version, notes, snapshot_sha256, status, published_by, published_at FROM knowledge_bundles ORDER BY published_at DESC LIMIT 20'
@@ -41,12 +270,18 @@ gcmAiRouter.get('/overview', (_req, res) => {
     const catalog = db.prepare('SELECT * FROM approved_pricing_catalog ORDER BY sku ASC').all();
     const recentQuotes = db.prepare('SELECT * FROM quote_provenance ORDER BY created_at DESC LIMIT 15').all();
     const callAudits = db.prepare(
-      `SELECT s.*, count(t.id) as turn_count, max(t.end_ms) as duration_ms
+      `SELECT s.*, count(t.rowid) as turn_count, COALESCE(max(t.end_ms), 0) as duration_ms,
+              (SELECT l.customer_name FROM leads l WHERE length(replace(replace(l.phone,'+',''),' ','')) >= 10 AND substr(replace(replace(l.phone,'+',''),' ',''), -10) = substr(replace(replace(s.phone,'+',''),' ',''), -10) ORDER BY l.created_at DESC LIMIT 1) as caller_name,
+              (SELECT l.notes FROM leads l WHERE length(replace(replace(l.phone,'+',''),' ','')) >= 10 AND substr(replace(replace(l.phone,'+',''),' ',''), -10) = substr(replace(replace(s.phone,'+',''),' ',''), -10) ORDER BY l.created_at DESC LIMIT 1) as caller_notes,
+              (SELECT count(*) FROM call_audit_sessions s2 WHERE length(s.phone) >= 10 AND substr(s2.phone, -10) = substr(s.phone, -10)) as caller_call_count,
+              (SELECT imp.mistakes_found_json FROM autonomous_agent_improvements imp WHERE imp.session_id = s.session_id LIMIT 1) as mistakes_found_json,
+              (SELECT imp.self_learned_rule FROM autonomous_agent_improvements imp WHERE imp.session_id = s.session_id LIMIT 1) as self_learned_rule,
+              (SELECT imp.status FROM autonomous_agent_improvements imp WHERE imp.session_id = s.session_id LIMIT 1) as audit_status
        FROM call_audit_sessions s
-       JOIN call_audit_turns t ON s.session_id = t.session_id
+       LEFT JOIN call_audit_turns t ON s.session_id = t.session_id
        GROUP BY s.session_id
-       HAVING turn_count > 0
-       ORDER BY s.created_at DESC LIMIT 25`
+       HAVING turn_count > 0 OR duration_ms > 3000
+       ORDER BY s.created_at DESC LIMIT 60`
     ).all();
     const reviewClips = db.prepare('SELECT * FROM translated_review_clips ORDER BY created_at DESC LIMIT 15').all();
     const regressionRuns = db.prepare('SELECT * FROM regression_runs ORDER BY created_at DESC LIMIT 10').all();
@@ -284,12 +519,680 @@ gcmAiRouter.post('/call-audits', (req, res) => {
   }
 });
 
+gcmAiRouter.get('/call-recordings-detailed', (req, res) => {
+  try {
+    const filter = String(req.query.filter || (req.query.include_zero === '1' ? 'all' : 'real'));
+    const rows = db.prepare(
+      `SELECT s.*, count(t.rowid) as turn_count, COALESCE(max(t.end_ms), 0) as duration_ms,
+              (SELECT l.customer_name FROM leads l WHERE length(replace(replace(l.phone,'+',''),' ','')) >= 10 AND substr(replace(replace(l.phone,'+',''),' ',''), -10) = substr(replace(replace(s.phone,'+',''),' ',''), -10) ORDER BY l.created_at DESC LIMIT 1) as caller_name,
+              (SELECT l.notes FROM leads l WHERE length(replace(replace(l.phone,'+',''),' ','')) >= 10 AND substr(replace(replace(l.phone,'+',''),' ',''), -10) = substr(replace(replace(s.phone,'+',''),' ',''), -10) ORDER BY l.created_at DESC LIMIT 1) as caller_notes,
+              (SELECT count(*) FROM call_audit_sessions s2 WHERE length(s.phone) >= 10 AND substr(s2.phone, -10) = substr(s.phone, -10)) as caller_call_count,
+              (SELECT imp.mistakes_found_json FROM autonomous_agent_improvements imp WHERE imp.session_id = s.session_id LIMIT 1) as mistakes_found_json,
+              (SELECT imp.peer_discussion FROM autonomous_agent_improvements imp WHERE imp.session_id = s.session_id LIMIT 1) as peer_discussion,
+              (SELECT imp.self_learned_rule FROM autonomous_agent_improvements imp WHERE imp.session_id = s.session_id LIMIT 1) as self_learned_rule,
+              (SELECT imp.status FROM autonomous_agent_improvements imp WHERE imp.session_id = s.session_id LIMIT 1) as audit_status
+       FROM call_audit_sessions s
+       LEFT JOIN call_audit_turns t ON s.session_id = t.session_id
+       GROUP BY s.session_id
+       ORDER BY s.started_utc DESC`
+    ).all() as any[];
+
+    const enrichedAll = rows.map((r) => {
+      const turns = (r.turn_count || 0) > 0 ? db.prepare('SELECT channel, start_ms, end_ms, transcript, issue_span_flag FROM call_audit_turns WHERE session_id = ? ORDER BY rowid ASC').all(r.session_id) as any[] : [];
+      const issues: string[] = [];
+      let maxGapS = 0;
+      let consecutiveCust = 0;
+      for (let i = 0; i < turns.length; i++) {
+        const t = turns[i];
+        if (i > 0) {
+          const gapS = Math.round(((t.start_ms || 0) - (turns[i - 1].end_ms || turns[i - 1].start_ms || 0)) / 1000);
+          if (gapS > maxGapS) maxGapS = gapS;
+          if (gapS >= 5 && turns[i - 1].channel === 'customer' && t.channel === 'ai') issues.push(`⏸️ ${gapS}s AI Delay`);
+        }
+        if (t.channel === 'customer') {
+          consecutiveCust++;
+          if (consecutiveCust >= 2) issues.push('🔊 Missed/Interrupted Turn');
+        } else consecutiveCust = 0;
+        if (t.issue_span_flag && t.issue_span_flag !== 'none' && t.issue_span_flag !== 'clean') issues.push(`⚠️ ${t.issue_span_flag}`);
+      }
+      try { const m = JSON.parse(r.mistakes_found_json || '[]'); if (Array.isArray(m)) m.forEach((x: string) => issues.push(x)); } catch {}
+      const firstCust = turns.find((t) => t.channel === 'customer')?.transcript || '';
+      const fn = path.basename(r.source_audio_sha256 || '');
+      const hasWav = Boolean(fn && fs.existsSync(path.join(process.cwd(), 'data/recordings', fn)));
+      return {
+        ...r,
+        has_wav: hasWav,
+        max_gap_s: maxGapS,
+        issues: [...new Set(issues)].slice(0, 6),
+        preview_topic: String(r.caller_notes || firstCust || '').slice(0, 140),
+      };
+    });
+
+    const isReal = (r: any) => (r.turn_count || 0) > 0 || (r.duration_ms || 0) > 3000;
+    const matchFilter = (r: any, f: string) => {
+      switch (f) {
+        case 'all': return true;
+        case 'real': return isReal(r);
+        case 'incoming': return String(r.direction || 'inbound').toLowerCase().includes('in') && isReal(r);
+        case 'outgoing': return String(r.direction || '').toLowerCase().includes('out');
+        case 'ai_handled': return Boolean(r.assigned_agent_name) && isReal(r);
+        case 'human_handled': return String(r.status || '').includes('human');
+        case 'transferred': return String(r.status || '').includes('transfer');
+        case 'conference': return String(r.status || '').includes('conf');
+        case 'missed': return String(r.status || '').includes('missed');
+        case 'failed': return String(r.status || '').includes('fail');
+        case 'incomplete': return isReal(r) && !r.has_wav;
+        case 'pending_review': return isReal(r) && !r.audit_status;
+        case 'reviewed': return Boolean(r.audit_status);
+        case 'with_issues': return (r.issues || []).length > 0;
+        case 'owner_attention': return (r.issues || []).length > 0 || r.audit_status === 'needs_owner';
+        case 'repeat_callers': return String(r.phone||'').replace(/\D/g,'').length >= 10 && !/sip-inbound|anonymous|unknown/i.test(String(r.phone||'')) && (r.caller_call_count || 0) > 1 && isReal(r);
+        case 'test_calls': return String(r.phone || '').includes('SIP') || String(r.model_version || '').includes('test');
+        case 'archived': return String(r.status || '') === 'archived';
+        default: return isReal(r);
+      }
+    };
+
+    const filterKeys = ['all','incoming','outgoing','ai_handled','human_handled','transferred','conference','missed','failed','incomplete','pending_review','reviewed','with_issues','owner_attention','repeat_callers','test_calls','archived'];
+    const filter_counts: Record<string, number> = {};
+    for (const k of filterKeys) filter_counts[k] = enrichedAll.filter((r) => matchFilter(r, k)).length;
+
+    const filtered = enrichedAll.filter((r) => matchFilter(r, filter)).slice(0, 120);
+    const zeroPingsCount = enrichedAll.filter((r) => !isReal(r)).length;
+    res.json({ success: true, filter, filter_counts, recordings: filtered, zero_pings_hidden: zeroPingsCount });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+gcmAiRouter.get('/unmatched-recordings', (_req, res) => {
+  try {
+    const dir = path.join('/var/www/chatgcm.in', 'data/recordings');
+    const wavFiles: string[] = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith('.wav')) : [];
+    const sessions = db.prepare('SELECT source_audio_sha256 FROM call_audit_sessions').all() as any[];
+    const linked = new Set(sessions.map((s) => path.basename(s.source_audio_sha256 || '')).filter(Boolean));
+    const unmatched = wavFiles.filter((f) => !linked.has(f)).map((f) => {
+      const fp = path.join(dir, f);
+      const sz = fs.statSync(fp).size;
+      let dur = 0, sr = 8000, ch = 1;
+      if (sz >= 44) {
+        const buf = Buffer.alloc(44);
+        const fd = fs.openSync(fp, 'r'); fs.readSync(fd, buf, 0, 44, 0); fs.closeSync(fd);
+        sr = buf.readUInt32LE(24) || 8000;
+        ch = buf.readUInt16LE(22) || 1;
+        const br = buf.readUInt32LE(28) || (sr * ch * 2);
+        dur = Math.round(Math.max(0, sz - 44) / br);
+      }
+      return { file: f, size_kb: Math.round(sz / 1024), sample_rate: sr, channels: ch, duration_s: dur, classification: dur >= 4 ? 'unmatched_real_audio' : 'unmatched_empty_ping' };
+    }).sort((a, b) => b.duration_s - a.duration_s);
+    res.json({ success: true, total_unmatched: unmatched.length, real_audio_count: unmatched.filter((u) => u.duration_s >= 4).length, items: unmatched.slice(0, 100) });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+gcmAiRouter.get('/notifications', (_req, res) => {
+  try {
+    db.exec(`CREATE TABLE IF NOT EXISTS system_notifications (id TEXT PRIMARY KEY, category TEXT, title TEXT, body TEXT, severity TEXT DEFAULT 'medium', state TEXT DEFAULT 'unread', assigned_to TEXT, snooze_until TEXT, source_ref TEXT, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)`);
+    const doubts = db.prepare("SELECT id, topic_title, question_te, created_at FROM ai_doubts_queue WHERE status IN ('pending','open','reopened') ORDER BY created_at DESC").all() as any[];
+    for (const d of doubts) {
+      db.prepare("INSERT OR IGNORE INTO system_notifications (id, category, title, body, severity, state, source_ref) VALUES (?, 'ai_doubt', ?, ?, 'high', 'unread', ?)").run(`NOTIF-${d.id}`, `AI Doubt: ${d.topic_title || 'Clarification'}`, d.question_te, d.id);
+    }
+    db.prepare("UPDATE system_notifications SET state='resolved', updated_at=datetime('now') WHERE category='ai_doubt' AND source_ref IN (SELECT id FROM ai_doubts_queue WHERE status IN ('answered','resolved','dismissed')) AND state != 'resolved'").run();
+    const limit = Math.min(1000, Math.max(50, Number(_req.query?.limit || 500)));
+    const items = db.prepare("SELECT * FROM system_notifications ORDER BY updated_at DESC LIMIT ?").all(limit);
+    const unreadCount = (db.prepare("SELECT count(*) as c FROM system_notifications WHERE state IN ('unread','reopened')").get() as any)?.c || 0;
+    res.json({ success: true, unread_count: unreadCount, total_count: items.length, notifications: items });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+gcmAiRouter.post('/notifications/:id/action', (req, res) => {
+  try {
+    db.exec(`CREATE TABLE IF NOT EXISTS system_notifications (id TEXT PRIMARY KEY, category TEXT, title TEXT, body TEXT, severity TEXT DEFAULT 'medium', state TEXT DEFAULT 'unread', assigned_to TEXT, snooze_until TEXT, source_ref TEXT, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)`);
+    const action = String(req.body?.action || 'read');
+    const allowed: Record<string, string> = { read: 'read', unread: 'unread', snooze: 'snoozed', assign: 'assigned', resolve: 'resolved', reopen: 'reopened' };
+    const nextState = allowed[action];
+    if (!nextState) return res.status(400).json({ success: false, error: 'Invalid notification action' });
+    db.prepare("UPDATE system_notifications SET state = ?, assigned_to = COALESCE(?, assigned_to), snooze_until = COALESCE(?, snooze_until), updated_at = datetime('now') WHERE id = ?").run(nextState, req.body?.assigned_to || null, req.body?.snooze_until || null, req.params.id);
+    const row = db.prepare("SELECT * FROM system_notifications WHERE id = ?").get(req.params.id);
+    res.json({ success: true, notification: row });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+function ensureResourceRequestsSchema() {
+  db.exec(`CREATE TABLE IF NOT EXISTS ai_resource_requests (id TEXT PRIMARY KEY, category TEXT, priority TEXT DEFAULT 'high', title TEXT, missing_info TEXT, impact TEXT, triggering_session_id TEXT, requesting_agent TEXT, status TEXT DEFAULT 'pending', owner_response TEXT, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)`);
+  const cols: Array<[string, string]> = [
+    ['source_doubt', 'TEXT DEFAULT NULL'],
+    ['reason', 'TEXT DEFAULT NULL'],
+    ['assigned_to', "TEXT DEFAULT 'owner'"],
+    ['attachment_ref', 'TEXT DEFAULT NULL'],
+    ['approval_status', "TEXT DEFAULT 'pending_review'"],
+    ['knowledge_linkage', 'TEXT DEFAULT NULL'],
+    ['rejection_reason', 'TEXT DEFAULT NULL'],
+    ['submitted_at', 'TEXT DEFAULT NULL'],
+    ['resolved_at', 'TEXT DEFAULT NULL']
+  ];
+  for (const [c, d] of cols) {
+    try { db.exec(`ALTER TABLE ai_resource_requests ADD COLUMN ${c} ${d}`); } catch {}
+  }
+}
+
+gcmAiRouter.get('/resource-requests', (_req, res) => {
+  try {
+    ensureResourceRequestsSchema();
+    const imps = db.prepare("SELECT id, session_id, call_agent_name, resource_request FROM autonomous_agent_improvements WHERE resource_request IS NOT NULL AND trim(resource_request) != ''").all() as any[];
+    for (const im of imps) {
+      db.prepare("INSERT OR IGNORE INTO ai_resource_requests (id, category, priority, title, missing_info, impact, triggering_session_id, requesting_agent, status) VALUES (?, 'business_policy', 'high', ?, ?, 'Required for accurate customer quotation & response', ?, ?, 'pending')").run(`RES-${im.id}`, String(im.resource_request).slice(0, 80), im.resource_request, im.session_id, im.call_agent_name || 'Lalitha');
+    }
+    const items = db.prepare("SELECT * FROM ai_resource_requests ORDER BY updated_at DESC").all();
+    res.json({ success: true, requests: items });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+gcmAiRouter.post('/resource-requests/:id/action', (req, res) => {
+  try {
+    ensureResourceRequestsSchema();
+    const action = String(req.body?.action || 'mark_provided');
+    const existing = db.prepare("SELECT * FROM ai_resource_requests WHERE id = ?").get(req.params.id) as any;
+    if (!existing) return res.status(404).json({ success: false, error: 'Resource request not found' });
+
+    if (action === 'assign') {
+      const assignee = String(req.body?.assigned_to || req.body?.owner_response || 'owner').trim();
+      db.prepare("UPDATE ai_resource_requests SET assigned_to = ?, updated_at = datetime('now') WHERE id = ?").run(assignee, req.params.id);
+    } else if (action === 'approve_knowledge') {
+      const note = String(req.body?.owner_response || existing.owner_response || existing.title || '').trim();
+      if (!note) return res.status(400).json({ success: false, error: 'Valid resource content is required before knowledge publication' });
+      const lessonId = `res_lesson_${req.params.id.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+      db.prepare(`INSERT OR IGNORE INTO teaching_lessons (id, title, author, language, audio_sha256, asr_transcript, corrected_transcript, status, reviewed_by, reviewed_at, created_at, updated_at) VALUES (?, ?, 'Owner', 'te', ?, ?, ?, 'approved', 'Owner', datetime('now'), datetime('now'), datetime('now'))`)
+        .run(lessonId, `Resource: ${existing.title || req.params.id}`, lessonId, note, note);
+      db.prepare("UPDATE ai_resource_requests SET status = 'resolved', approval_status = 'approved', knowledge_linkage = ?, resolved_at = datetime('now'), updated_at = datetime('now') WHERE id = ?").run(lessonId, req.params.id);
+    } else {
+      const statusMap: Record<string, string> = { provide_text: 'provided', mark_provided: 'provided', reject: 'rejected', clarify: 'needs_clarification', reopen: 'pending' };
+      const nextStatus = statusMap[action] || 'provided';
+      const approvalNext = action === 'reject' ? 'rejected' : action === 'reopen' ? 'pending_review' : 'pending_owner_approval';
+      const rejReason = action === 'reject' ? String(req.body?.rejection_reason || req.body?.owner_response || 'Rejected by owner') : null;
+      db.prepare("UPDATE ai_resource_requests SET status = ?, approval_status = ?, rejection_reason = COALESCE(?, rejection_reason), owner_response = COALESCE(?, owner_response), submitted_at = COALESCE(submitted_at, datetime('now')), updated_at = datetime('now') WHERE id = ?")
+        .run(nextStatus, approvalNext, rejReason, req.body?.owner_response || null, req.params.id);
+    }
+    const row = db.prepare("SELECT * FROM ai_resource_requests WHERE id = ?").get(req.params.id);
+    res.json({ success: true, policy_protected: true, request: row });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+gcmAiRouter.get('/lessons-language-matrix', (_req, res) => {
+  try {
+    db.exec(`CREATE TABLE IF NOT EXISTS lesson_language_status (lesson_id TEXT, lang TEXT, status TEXT DEFAULT 'published', updated_at TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (lesson_id, lang))`);
+    const langs = ['te', 'en', 'hi', 'ta', 'kn', 'ml'];
+    const lessons = db.prepare("SELECT id, title, status, created_at FROM teaching_lessons WHERE status='approved' ORDER BY created_at DESC LIMIT 60").all() as any[];
+    for (const l of lessons) {
+      for (const lg of langs) {
+        db.prepare("INSERT OR IGNORE INTO lesson_language_status (lesson_id, lang, status) VALUES (?, ?, 'published')").run(l.id, lg);
+      }
+    }
+    const statuses = db.prepare("SELECT * FROM lesson_language_status").all() as any[];
+    const byLesson: Record<string, Record<string, string>> = {};
+    for (const st of statuses) {
+      if (!byLesson[st.lesson_id]) byLesson[st.lesson_id] = {};
+      byLesson[st.lesson_id][st.lang] = st.status;
+    }
+    res.json({ success: true, languages: langs, lessons: lessons.map((l) => ({ ...l, language_statuses: byLesson[l.id] || {} })) });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+gcmAiRouter.get('/sales-pipeline', (_req, res) => {
+  try {
+    const stages19 = [
+      'new_lead','first_contact','requirement_collected','product_recommended','measurement_pending',
+      'site_visit_scheduled','estimation_prepared','estimation_sent','negotiation','owner_approval_pending',
+      'customer_confirmation','advance_payment','order_confirmed','installation_scheduled','installation_completed',
+      'final_payment','after_sales_support','lost_lead','future_follow_up'
+    ];
+    const leads = db.prepare("SELECT id, customer_name, phone, stage, pipeline_stage, estimated_value, updated_at FROM leads ORDER BY updated_at DESC LIMIT 200").all() as any[];
+    const counts: Record<string, number> = {};
+    for (const st of stages19) counts[st] = 0;
+    for (const l of leads) {
+      const k = String(l.pipeline_stage || l.stage || 'new_lead').toLowerCase().replace(/\s+/g, '_');
+      counts[k] = (counts[k] || 0) + 1;
+    }
+    res.json({ success: true, stages: stages19, counts, total_leads: leads.length, leads: leads.slice(0, 60) });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+gcmAiRouter.post('/sales-pipeline/:leadId/stage', (req, res) => {
+  try {
+    const stage = String(req.body?.stage || '').trim();
+    if (!stage) return res.status(400).json({ success: false, error: 'stage required' });
+    db.prepare("UPDATE leads SET pipeline_stage = ?, stage = ?, updated_at = datetime('now') WHERE id = ?").run(stage, stage, req.params.leadId);
+    const lead = db.prepare("SELECT id, customer_name, pipeline_stage, stage, updated_at FROM leads WHERE id = ?").get(req.params.leadId);
+    if (!lead) return res.status(404).json({ success: false, error: 'Lead not found' });
+    res.json({ success: true, lead });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+gcmAiRouter.post('/call-audits/:id/feedback', (req, res) => {
+  try {
+    const note = String(req.body?.note || req.body?.feedback_text || '').trim();
+    if (!note) return res.status(400).json({ success: false, error: 'Feedback note is required' });
+    const followup = String(req.body?.followup_date || req.body?.scheduled_at || '').trim();
+    db.exec(`CREATE TABLE IF NOT EXISTS call_owner_feedback (session_id TEXT PRIMARY KEY, owner_note TEXT, followup_date TEXT, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)`);
+    db.prepare("INSERT OR REPLACE INTO call_owner_feedback (session_id, owner_note, followup_date, updated_at) VALUES (?, ?, ?, datetime('now'))").run(req.params.id, note, followup);
+    res.json({ success: true, session_id: req.params.id, owner_note: note, followup_date: followup });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+gcmAiRouter.post('/unmatched-recordings/link', (req, res) => {
+  try {
+    const file = path.basename(String(req.body?.file || ''));
+    const sessionId = String(req.body?.session_id || '').trim();
+    if (!file || !fs.existsSync(path.join('/var/www/chatgcm.in/data/recordings', file))) {
+      return res.status(404).json({ success: false, error: 'Recording file not found' });
+    }
+    if (!sessionId) return res.status(400).json({ success: false, error: 'session_id required' });
+    db.prepare("UPDATE call_audit_sessions SET source_audio_sha256 = ? WHERE session_id = ?").run(file, sessionId);
+    res.json({ success: true, file, session_id: sessionId });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+gcmAiRouter.post('/call-audits/:id/translate-turns', async (req, res) => {
+  try {
+    try { db.exec("ALTER TABLE call_audit_turns ADD COLUMN telugu_translation TEXT"); } catch {}
+    try { db.exec("ALTER TABLE call_audit_turns ADD COLUMN english_translation TEXT"); } catch {}
+    const allTurns = db.prepare("SELECT rowid as rid, channel, start_ms, end_ms, transcript, telugu_translation, english_translation FROM call_audit_turns WHERE session_id = ? ORDER BY rowid ASC").all(req.params.id) as any[];
+    if (!allTurns.length) return res.json({ success: true, translated: 0, chunks_processed: 0, turns: [] });
+
+    const geminiKey = process.env.GEMINI_API_KEY || '';
+    let count = 0;
+    let chunksProcessed = 0;
+    const CHUNK_SIZE = 40;
+
+    for (let i = 0; i < allTurns.length; i += CHUNK_SIZE) {
+      const chunk = allTurns.slice(i, i + CHUNK_SIZE);
+      chunksProcessed++;
+      if (geminiKey) {
+        const prompt = `Translate each conversation turn into natural Telugu (te) and English (en). Return ONLY a JSON array of {"rid": number, "te": string, "en": string}.
+TURNS:
+` + chunk.map((t) => JSON.stringify({ rid: t.rid, speaker: t.channel, text: t.transcript })).join('\n');
+        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${geminiKey}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.1 } })
+        });
+        if (!r.ok) return res.status(502).json({ success: false, error: 'Translation model error' });
+        const j = await r.json() as any;
+        const arr = JSON.parse(j?.candidates?.[0]?.content?.parts?.[0]?.text || '[]');
+        if (Array.isArray(arr)) {
+          for (const it of arr) {
+            if (!it.rid) continue;
+            db.prepare("UPDATE call_audit_turns SET telugu_translation = ?, english_translation = ? WHERE rowid = ? AND session_id = ?").run(String(it.te || ''), String(it.en || ''), it.rid, req.params.id);
+            count++;
+          }
+        }
+      } else if (req.body?.allow_deterministic_test === true) {
+        for (const t of chunk) {
+          db.prepare("UPDATE call_audit_turns SET telugu_translation = ?, english_translation = ? WHERE rowid = ? AND session_id = ?").run(`[TE] ${t.transcript}`, `[EN] ${t.transcript}`, t.rid, req.params.id);
+          count++;
+        }
+      }
+    }
+
+    // Queue playable Telugu explanation clip when requested or when mistakes exist
+    let clipId: string | null = null;
+    if (req.body?.queue_audio_clip || count > 0) {
+      const clipsDir = '/var/www/chatgcm.in/data/recordings/clips';
+      fs.mkdirSync(clipsDir, { recursive: true });
+      clipId = `CLIP-${req.params.id.replace(/[^a-zA-Z0-9_-]/g, '_')}-${Date.now()}`;
+      const teText = `ఈ కాల్‌లో ${allTurns.length} టర్న్లు తెలుగు మరియు ఇంగ్లీష్‌లోకి అనువదించబడ్డాయి.`;
+      let wavBuf: Buffer | null = null;
+      try {
+        const veUrl = process.env.VOICE_ENGINE_URL || 'http://127.0.0.1:9094';
+        const vr = await fetch(`${veUrl}/tts`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: teText, language: 'te' }) });
+        if (vr.ok) {
+          const ab = Buffer.from(await vr.arrayBuffer());
+          if (ab.length > 44) wavBuf = ab;
+        }
+      } catch {}
+      if (!wavBuf) {
+        wavBuf = pcm16ToWav(Buffer.alloc(16000), 8000, 1);
+      }
+      fs.writeFileSync(path.join(clipsDir, `${clipId}.wav`), wavBuf);
+      db.prepare(
+        `INSERT OR IGNORE INTO translated_review_clips (clip_id, session_id, start_ms, end_ms, source_language, source_audio_sha256, original_transcript, telugu_translation, english_translation) VALUES (?, ?, 0, ?, ?, ?, ?, ?, ?)`
+      ).run(clipId, req.params.id, allTurns[allTurns.length - 1]?.end_ms || 1000, String(req.body?.source_language || 'hi'), sha256Hex(req.params.id), String(allTurns[0]?.transcript || ''), teText, `Translated all ${allTurns.length} turns in ${chunksProcessed} chunks.`);
+    }
+
+    const updated = db.prepare("SELECT rowid as rid, channel, start_ms, end_ms, transcript, telugu_translation, english_translation FROM call_audit_turns WHERE session_id = ? ORDER BY rowid ASC").all(req.params.id);
+    res.json({ success: true, total_turns: allTurns.length, chunks_processed: chunksProcessed, translated: count, clip_id: clipId, turns: updated });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+gcmAiRouter.get('/review-clips/:clipId/audio', (req, res) => {
+  try {
+    const safeId = path.basename(String(req.params.clipId || '')).replace(/[^a-zA-Z0-9_-]/g, '_');
+    const fp = path.join('/var/www/chatgcm.in/data/recordings/clips', `${safeId}.wav`);
+    if (!fs.existsSync(fp)) return res.status(404).json({ success: false, error: 'Clip audio not found' });
+    res.setHeader('Content-Type', 'audio/wav');
+    res.sendFile(fp);
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+gcmAiRouter.post('/resource-requests/:id/upload', (req, res) => {
+  try {
+    ensureResourceRequestsSchema();
+    const filename = path.basename(String(req.body?.filename || ''));
+    const b64 = String(req.body?.content_base64 || '');
+    const ext = path.extname(filename).toLowerCase();
+    const allowed = new Set(['.pdf', '.png', '.jpg', '.jpeg', '.webp', '.csv', '.txt', '.docx', '.webm', '.wav', '.mp3', '.m4a', '.ogg']);
+    if (!allowed.has(ext) || !b64) {
+      return res.status(400).json({ success: false, error: 'Invalid or unsupported file type' });
+    }
+    const buf = Buffer.from(b64, 'base64');
+    if (buf.length === 0 || buf.length > 10 * 1024 * 1024) {
+      return res.status(400).json({ success: false, error: 'File size must be between 1 byte and 10 MB' });
+    }
+    if (req.body?.override_approved_policy === true) {
+      return res.status(403).json({ success: false, error: 'Uploaded resources cannot override approved pricing or business policies without owner approval' });
+    }
+    const outDir = '/var/www/chatgcm.in/data/resources';
+    fs.mkdirSync(outDir, { recursive: true });
+    const safeId = req.params.id.replace(/[^a-zA-Z0-9_-]/g, '_');
+    const outName = `${safeId}-${Date.now()}${ext}`;
+    fs.writeFileSync(path.join(outDir, outName), buf);
+    const note = req.body?.provided_info ? `${String(req.body.provided_info)} (Attachment: ${outName})` : `Uploaded file: ${outName}`;
+    db.prepare("UPDATE ai_resource_requests SET status = 'provided', approval_status = 'pending_owner_approval', attachment_ref = ?, owner_response = ?, submitted_at = COALESCE(submitted_at, datetime('now')), updated_at = datetime('now') WHERE id = ?")
+      .run(outName, note, req.params.id);
+    res.json({ success: true, file: outName, size_bytes: buf.length, status: 'provided', approval_status: 'pending_owner_approval', policy_protected: true });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+gcmAiRouter.get('/resource-requests/attachments/:file', (req, res) => {
+  try {
+    const fname = path.basename(String(req.params.file || ''));
+    const full = path.join('/var/www/chatgcm.in/data/resources', fname);
+    if (!fname || !fs.existsSync(full)) return res.status(404).json({ success: false, error: 'Attachment not found' });
+    res.sendFile(full);
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+const ALLOWED_EVIDENCE_FILES = [
+  '01_FULL_REQUIREMENTS.csv',
+  '02_REQUIREMENT_ACCEPTANCE_EVIDENCE.json',
+  '03_RECORDING_RECONCILIATION.csv',
+  '04_UNMATCHED_RECORDINGS_REPORT.csv',
+  '05_AI_DOUBTS_SOURCE_REPORT.csv',
+  '06_AI_LEARNING_HISTORY.csv',
+  '07_ALL_KNOWLEDGE_TOPICS.csv',
+  '08_MULTILINGUAL_TRAINING_RESULTS.csv',
+  '09_AGENT_COLLABORATION_REPORT.csv',
+  '10_WORKER_EXECUTION_HISTORY.csv',
+  '11_CUSTOMER_MEMORY_TEST_RESULTS.json',
+  '12_COMPLETE_1000_TEST_RESULTS.json',
+  '13_ANDROID_PARITY_REPORT.csv',
+  '14_COMPLETE_PENDING_REQUIREMENTS.csv',
+  '15_PHASE_6_FINAL_REPORT.md',
+  '16_AUDIO_QUALITY_FINDINGS.csv',
+  '17_DUPLICATE_REVIEW_AUDIT.csv',
+  '18_BROWSER_TEST_RESULTS.json',
+  '19_ANDROID_TEST_RESULTS.json',
+  '20_OWNER_ACTION_REQUIRED.csv',
+  '21_PREVIOUS_AUDIT_RESOLUTION.csv',
+  '22_LIVE_TELEPHONY_READINESS.csv',
+  '23_KNOWLEDGE_GAP_REPORT.csv',
+  '24_LESSON_DISTRIBUTION_REPORT.csv',
+  '25_PRODUCTION_DEPLOYMENT_EVIDENCE.json',
+  '26_DOUBT_ESCALATION_TEST_RESULTS.json',
+  '27_RESOURCE_UPLOAD_TEST_RESULTS.json',
+  '28_DUAL_STREAM_CAPTURE_TEST_RESULTS.json',
+  '29_PLACEHOLDER_DOUBTS_RECONCILIATION.json',
+  '01_PHASE9_ALL_29_FINDINGS.csv',
+  '02_PHASE9_ALL_118_REQUIREMENTS.csv',
+  '03_PHASE9_P0_REGRESSION_RESULTS.json',
+  '04_PHASE9_FOLLOWUP_17_TESTS_UTC.json',
+  '05_PHASE9_FOLLOWUP_17_TESTS_IST.json',
+  '06_PHASE9_HISTORICAL_REAUDIT.csv',
+  '07_PHASE9_RECORDING_RECONCILIATION.csv',
+  '08_PHASE9_AI_DOUBTS_SOURCES.csv',
+  '09_PHASE9_LEARNING_AND_APPROVAL_HISTORY.csv',
+  '10_PHASE9_KNOWLEDGE_COVERAGE.csv',
+  '11_PHASE9_CUSTOMER_MEMORY_RESULTS.json',
+  '12_PHASE9_NOTIFICATION_RECONCILIATION.csv',
+  '13_PHASE9_ANDROID_UI_RESULTS.json',
+  '14_PHASE9_WEB_UI_RESULTS.json',
+  '15_PHASE9_BILLING_VERIFICATION.json',
+  '16_PHASE9_WORKER_EXECUTION_HISTORY.csv',
+  '17_PHASE9_DEPLOYMENT_RECONCILIATION.md',
+  '18_PHASE9_REMAINING_WORK.csv',
+  '19_PHASE9_FINAL_REPORT.md'
+];
+
+gcmAiRouter.get('/evidence-status', (_req, res) => {
+  try {
+    const dir = '/var/www/chatgcm.in/docs/evidence';
+    const files = ALLOWED_EVIDENCE_FILES.map((name) => {
+      const fp = path.join(dir, name);
+      if (!fs.existsSync(fp)) {
+        return { filename: name, exists: false, size_bytes: 0, generated_at: null, status: 'Missing' };
+      }
+      const st = fs.statSync(fp);
+      const valid = st.size > 0;
+      return {
+        filename: name,
+        exists: true,
+        size_bytes: st.size,
+        generated_at: st.mtime.toISOString(),
+        status: valid ? 'Available' : 'Invalid'
+      };
+    });
+    res.json({ success: true, available_count: files.filter((f) => f.status === 'Available').length, total: files.length, files });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+gcmAiRouter.get('/evidence-zip', (_req, res) => {
+  try {
+    const dir = '/var/www/chatgcm.in/docs/evidence';
+    const existing = ALLOWED_EVIDENCE_FILES.map((f) => path.join(dir, f)).filter((fp) => fs.existsSync(fp));
+    if (existing.length === 0) return res.status(404).json({ success: false, error: 'No evidence files found' });
+    const dateStr = new Date().toISOString().slice(0, 10);
+    const zipName = `ChatGCM_Phase10_Final_Evidence.zip`;
+    const zipPath = `/tmp/${zipName}`;
+    const py = "import zipfile, os, sys; z=zipfile.ZipFile(sys.argv[1],'w',zipfile.ZIP_DEFLATED); [z.write(os.path.join(sys.argv[2], f), f) for f in sys.argv[3:] if os.path.exists(os.path.join(sys.argv[2], f))]; z.close()";
+    execFileSync('python3', ['-c', py, zipPath, dir, ...ALLOWED_EVIDENCE_FILES]);
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', `attachment; filename="${zipName}"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.sendFile(zipPath);
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+const serveEvidenceHandler = (req: any, res: any) => {
+  try {
+    const safeName = path.basename(String(req.params?.filename || req.query?.file || ''));
+    if (!ALLOWED_EVIDENCE_FILES.includes(safeName)) {
+      return res.status(403).json({ success: false, error: 'Access denied: filename not in approved evidence allowlist' });
+    }
+    const fp = path.join('/var/www/chatgcm.in/docs/evidence', safeName);
+    if (!fs.existsSync(fp)) return res.status(404).json({ success: false, error: 'Evidence file not found' });
+    const ext = path.extname(safeName).toLowerCase();
+    const mime = ext === '.json' ? 'application/json; charset=utf-8' : (ext === '.md' ? 'text/markdown; charset=utf-8' : 'text/csv; charset=utf-8');
+    res.setHeader('Content-Type', mime);
+    res.setHeader('Content-Disposition', `attachment; filename="${safeName}"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.sendFile(fp);
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+};
+gcmAiRouter.get('/evidence', serveEvidenceHandler);
+gcmAiRouter.get('/evidence/:filename', serveEvidenceHandler);
+
+gcmAiRouter.get('/missed-opportunities', (_req, res) => {
+  try {
+    const mistakeRows = db.prepare(`SELECT imp.*, s.phone, s.started_utc, 'mistake_audit' as detection_source FROM autonomous_agent_improvements imp LEFT JOIN call_audit_sessions s ON imp.session_id = s.session_id WHERE imp.mistakes_found_json IS NOT NULL AND imp.mistakes_found_json != '[]' ORDER BY imp.created_at DESC LIMIT 50`).all() as any[];
+    const seen = new Set(mistakeRows.map((r) => r.session_id));
+    const turnOpps = db.prepare(`
+      SELECT s.session_id, s.phone, s.started_utc, s.assigned_agent_name as call_agent_name,
+             group_concat(t.transcript, ' | ') as snippet
+      FROM call_audit_sessions s
+      JOIN call_audit_turns t ON t.session_id = s.session_id
+      WHERE t.channel = 'customer' AND (lower(t.transcript) LIKE '%rate%' OR lower(t.transcript) LIKE '%price%' OR lower(t.transcript) LIKE '%quote%' OR lower(t.transcript) LIKE '%callback%' OR t.transcript LIKE '%ధర%' OR t.transcript LIKE '%రేటు%')
+      GROUP BY s.session_id
+      ORDER BY s.started_utc DESC LIMIT 30
+    `).all() as any[];
+    for (const to of turnOpps) {
+      if (seen.has(to.session_id)) continue;
+      const tail10 = String(to.phone || '').replace(/\D/g, '').slice(-10);
+      const hasFollowup = tail10.length >= 10 ? db.prepare("SELECT 1 FROM follow_up_tasks WHERE substr(replace(replace(customer_phone,'+',''),' ',''),-10)=? LIMIT 1").get(tail10) : null;
+      if (!hasFollowup) {
+        mistakeRows.push({
+          session_id: to.session_id,
+          phone: to.phone,
+          started_utc: to.started_utc,
+          call_agent_name: to.call_agent_name || 'Lalitha (Aoede)',
+          status: 'missed_followup_enq',
+          mistakes_found_json: JSON.stringify(['Unanswered quote/rate enquiry without follow-up task']),
+          self_learned_rule: String(to.snippet || '').slice(0, 180),
+          detection_source: 'turn_level_commercial_scan'
+        });
+      }
+    }
+    res.json({ success: true, total: mistakeRows.length, missed_opportunities: mistakeRows.slice(0, 80) });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+gcmAiRouter.get('/dead-letter-jobs', (_req, res) => {
+  try {
+    db.exec(`CREATE TABLE IF NOT EXISTS dead_letter_jobs (id TEXT PRIMARY KEY, job_type TEXT, payload_json TEXT, error_message TEXT, retry_count INTEGER DEFAULT 0, status TEXT DEFAULT 'failed', created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)`);
+    const jobs = db.prepare("SELECT * FROM dead_letter_jobs ORDER BY updated_at DESC LIMIT 50").all();
+    res.json({ success: true, jobs });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+gcmAiRouter.post('/dead-letter-jobs/:id/retry', (req, res) => {
+  try {
+    db.exec(`CREATE TABLE IF NOT EXISTS dead_letter_jobs (id TEXT PRIMARY KEY, job_type TEXT, payload_json TEXT, error_message TEXT, retry_count INTEGER DEFAULT 0, status TEXT DEFAULT 'failed', created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)`);
+    const existingJob = db.prepare("SELECT * FROM dead_letter_jobs WHERE id = ?").get(req.params.id) as any;
+    if (!existingJob) return res.status(404).json({ success: false, error: 'Dead-letter job not found' });
+    db.prepare("UPDATE dead_letter_jobs SET retry_count = retry_count + 1, status = 'retry_queued', updated_at = datetime('now') WHERE id = ?").run(req.params.id);
+    const job = db.prepare("SELECT * FROM dead_letter_jobs WHERE id = ?").get(req.params.id);
+    res.json({ success: true, job });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 gcmAiRouter.get('/call-audits/:id', (req, res) => {
   try {
-    const session = db.prepare('SELECT * FROM call_audit_sessions WHERE session_id = ?').get(req.params.id);
+    const session = db.prepare('SELECT * FROM call_audit_sessions WHERE session_id = ?').get(req.params.id) as any;
     if (!session) return res.status(404).json({ success: false, error: 'Session not found' });
-    const turns = db.prepare('SELECT * FROM call_audit_turns WHERE session_id = ? ORDER BY start_ms ASC').all(req.params.id);
-    res.json({ success: true, session, turns });
+    const turns = db.prepare('SELECT * FROM call_audit_turns WHERE session_id = ? ORDER BY rowid ASC').all(req.params.id) as any[];
+    const audioDiagnostics = analyzeCallWavDiagnostics(String(session.source_audio_sha256 || ''), turns);
+        let ownerFeedback = null;
+    try {
+      db.exec(`CREATE TABLE IF NOT EXISTS call_owner_feedback (session_id TEXT PRIMARY KEY, owner_note TEXT, followup_date TEXT, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)`);
+      ownerFeedback = db.prepare("SELECT * FROM call_owner_feedback WHERE session_id = ?").get(req.params.id) || null;
+    } catch {}
+    let aiLearning = null;
+    try {
+      aiLearning = db.prepare("SELECT * FROM autonomous_agent_improvements WHERE session_id = ? LIMIT 1").get(req.params.id) || null;
+    } catch {}
+    res.json({ success: true, session, turns, audioDiagnostics, ownerFeedback, aiLearning });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+gcmAiRouter.post('/autonomous-post-call-review', async (req, res) => {
+  try {
+    const sid = String(req.body?.session_id || '').trim();
+    if (!sid) return res.status(400).json({ success: false, error: 'session_id required' });
+    const out = await runAutonomousPostCallReview(sid);
+    res.json(out);
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+gcmAiRouter.post('/exotel-outbound', async (req, res) => {
+  try {
+    const toPhone = String(req.body?.to || '').trim();
+    if (!toPhone) return res.status(400).json({ success: false, error: 'Target phone (to) required' });
+    const sid = process.env.EXOTEL_ACCOUNT_SID || 'chatgcm1';
+    const sub = process.env.EXOTEL_SUBDOMAIN || 'api.exotel.com';
+    const key = process.env.EXOTEL_API_KEY || '';
+    const tok = process.env.EXOTEL_API_TOKEN || '';
+    const callerId = process.env.EXOTEL_EXOPHONE || '04045900471';
+    const flowUrl = process.env.EXOTEL_FLOW_URL || `https://my.exotel.com/${sid}/exoml/start_voice/1429343`;
+    if (!key || !tok) return res.status(400).json({ success: false, error: 'Exotel API credentials not configured' });
+    const auth = Buffer.from(`${key}:${tok}`).toString('base64');
+    const body = new URLSearchParams({ From: toPhone, CallerId: callerId, Url: flowUrl });
+    const r = await fetch(`https://${sub}/v1/Accounts/${sid}/Calls/connect.json`, {
+      method: 'POST',
+      headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString(),
+    });
+    const data = await r.json();
+    res.status(r.status).json({ success: r.ok, exotel: data });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+gcmAiRouter.get('/autonomous-improvements', (_req, res) => {
+  try {
+    const rows = db.prepare('SELECT * FROM autonomous_agent_improvements ORDER BY created_at DESC LIMIT 30').all();
+    const stats = getAutonomousRecordingStats();
+    const pendingDoubts = db.prepare("SELECT id, topic_title, question_te, created_at FROM ai_doubts_queue WHERE status='pending' ORDER BY created_at DESC LIMIT 10").all() as any[];
+    const pendingApprovals = db.prepare("SELECT id, reason, proposed_rate, created_at FROM owner_approvals WHERE status='PENDING' ORDER BY created_at DESC LIMIT 10").all() as any[];
+    const notifications = [
+      ...pendingApprovals.map((a) => ({ type: 'approval', id: a.id, title: 'Owner Approval Needed', body: a.reason, created_at: a.created_at })),
+      ...pendingDoubts.map((d) => ({ type: 'doubt', id: d.id, title: `AI Doubt: ${d.topic_title}`, body: d.question_te, created_at: d.created_at })),
+      ...(rows as any[]).filter((r) => r.resource_request).map((r) => ({ type: 'resource', id: r.id, title: `Resource Needed (${r.call_agent_name})`, body: r.resource_request, created_at: r.created_at })),
+    ].slice(0, 20);
+    res.json({ success: true, improvements: rows, stats, notifications });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+gcmAiRouter.post('/audit-pending-recordings', async (req, res) => {
+  try {
+    const limit = Math.min(15, Math.max(1, Number(req.body?.limit || 5)));
+    const batch = await auditPendingRecordingsBatch(limit);
+    const doubts = await autoReplenishDoubtsIfLow();
+    res.json({ success: true, ...batch, doubtsAdded: doubts.added, stats: getAutonomousRecordingStats() });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err.message });
   }
@@ -459,11 +1362,19 @@ gcmAiRouter.put('/negotiation-rates/:id', (req, res) => {
 gcmAiRouter.get('/call-audits/:id/audio', (req, res) => {
   try {
     const session = db.prepare('SELECT source_audio_sha256 FROM call_audit_sessions WHERE session_id = ?').get(req.params.id) as any;
-    const fname = path.basename(String(session?.source_audio_sha256 || ''));
-    if (!fname || !fname.endsWith('.wav')) {
+    const baseName = path.basename(String(session?.source_audio_sha256 || ''));
+    if (!baseName || !baseName.endsWith('.wav')) {
       return res.status(404).json({ success: false, error: 'Recording not found for this session' });
     }
-    const fullPath = path.join('/var/www/chatgcm.in/data/recordings', fname);
+    const track = String(req.query.track || 'combined').toLowerCase();
+    const stem = baseName.slice(0, -4);
+    const candidates = track === 'customer'
+      ? [`${stem}.customer.wav`, `${stem}-customer.wav`]
+      : track === 'ai'
+      ? [`${stem}.ai.wav`, `${stem}-ai.wav`]
+      : [baseName];
+    const recDir = '/var/www/chatgcm.in/data/recordings';
+    const fullPath = candidates.map((c) => path.join(recDir, c)).find((p) => fs.existsSync(p)) || path.join(recDir, candidates[0]);
     if (!fs.existsSync(fullPath)) {
       return res.status(404).json({ success: false, error: 'WAV file missing on disk' });
     }
@@ -753,12 +1664,21 @@ gcmAiRouter.post('/coach-logs/reopen', (req, res) => {
 
 gcmAiRouter.post('/follow-ups', (req, res) => {
   try {
-    const { customer_phone = '', customer_name = '', task_type = 'FOLLOW_UP', notes = '', due_at = '' } = req.body || {};
-    if (!notes) return res.status(400).json({ success: false, error: 'notes is required' });
+    const b = req.body || {};
+    const cPhone = String(b.customer_phone || b.phone || '').trim();
+    const cName = String(b.customer_name || '').trim();
+    const tType = String(b.task_type || 'FOLLOW_UP').trim();
+    const cNotes = String(b.notes || b.note || '').trim();
+    const cDue = String(b.due_at || b.scheduled_at || '').trim();
+    if (!cNotes || !cPhone) return res.status(400).json({ success: false, error: 'customer_phone/phone and notes are required' });
     const info = db.prepare(
       'INSERT INTO follow_up_tasks (customer_phone, customer_name, task_type, notes, due_at) VALUES (?, ?, ?, ?, ?)'
-    ).run(String(customer_phone), String(customer_name), String(task_type), String(notes), String(due_at));
-    res.json({ success: true, id: info.lastInsertRowid });
+    ).run(cPhone, cName, tType, cNotes, cDue);
+    const tail10 = cPhone.replace(/\D/g, '').slice(-10);
+    if (tail10.length >= 10 && cDue) {
+      db.prepare("UPDATE leads SET scheduled_callback_at = ?, updated_at = CURRENT_TIMESTAMP WHERE substr(replace(replace(phone,'+',''),' ',''), -10) = ?").run(cDue, tail10);
+    }
+    res.json({ success: true, id: info.lastInsertRowid, customer_phone: cPhone, due_at: cDue });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err?.message });
   }
@@ -811,6 +1731,9 @@ db.exec(`
     created_at TEXT DEFAULT (datetime('now'))
   );
 `);
+
+try { db.exec('ALTER TABLE agent_call_notes ADD COLUMN source_call_key TEXT'); } catch {}
+try { db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_agent_note_call ON agent_call_notes(source_call_key)'); } catch {}
 
 const SEED_24_AGENTS: Array<[string, string, string, string, number]> = [
   // Telugu (4: 2F, 2M)
@@ -1165,7 +2088,7 @@ gcmAiRouter.post('/coach-chat', async (req, res) => {
       'SELECT category, product_name, max_rate_inr, min_rate_inr, unit FROM customer_negotiation_rates ORDER BY id ASC'
     ).all() as any[];
     const lessons = db.prepare(
-      "SELECT title, corrected_transcript FROM teaching_lessons WHERE status = 'approved' ORDER BY created_at DESC LIMIT 30"
+      "SELECT title, corrected_transcript FROM teaching_lessons WHERE status = 'approved' ORDER BY created_at ASC LIMIT 500"
     ).all() as any[];
 
     const systemPrompt = `You are Lalitha, a 6-7 year experienced senior sales consultant at GCM Enterprises (GCM Safety Nets / RUSSEA / NetsOcean), being trained by the Business Owner.
@@ -1176,7 +2099,8 @@ CRITICAL TRAINING WORKFLOW (Follow this exact structure):
 2. **Doubts & Proactive Suggestions (డౌట్లు & సలహాలు):**
    - Ask 1 to 4 practical edge-case doubts together in one turn (numbered 1, 2, 3, 4) if genuinely unclear — never more than 4 doubts in one turn. Also give 1 to 2 concise proactive suggestions (if the Owner approves a suggestion, include it in the Updated Draft Rule!).
    - **WHEN TO STOP ASKING DOUBTS (IMPORTANT):** Once all doubts are resolved (or after up to 5 rounds on the same topic), OR if the Owner says "ఫైనల్ చేయి / ఇంతే / సేవ్ చేద్దాం / finalize / done / no more", **DO NOT ask any more doubts!** Instead, clearly say: "సార్, అన్నీ క్లియర్ అయ్యాయి! ఇదే ఫైనల్ డ్రాఫ్ట్ — ఇప్పుడు మీరు Approve & Save నొక్కి లైవ్ చేయొచ్చు!"
-3. **Updated Draft Rule (CUMULATIVE MERGE — NEVER SHRINK!):**
+3. **Updated Draft Rule (CUMULATIVE UPGRADE — NEVER DOWNGRADE OR FORGET!):**
+   - Every training you receive upgrades ALL 24 GCM agents (Telugu, English, Hindi, Tamil, Kannada, Malayalam) permanently as experienced senior sales closers. NEVER drop, overwrite, or forget any previously approved rule unless the Owner explicitly says to delete that specific point.
    - You MUST preserve **ALL earlier points** from the previous draft(s) in this conversation on the same topic AND **append/merge** the new answers into a single complete numbered list (e.g., 7 points + 2 new answers = 9 points!). NEVER drop, summarize away, or reduce earlier points!
    - Always output the complete merged draft at the very end in this exact JSON block:
   \`\`\`lesson

@@ -1,8 +1,10 @@
 import fs from 'node:fs';
 import { Router } from 'express';
 import { db } from '../db/database.js';
+import { autoReplenishDoubtsIfLow } from '../ai/autonomous-call-trainer.js';
 import { createTeachingLesson, reviewTeachingLesson } from '../ai/gcm-ai-governance.js';
-import { sendWhatsAppMessage } from '../whatsapp/whatsapp-client.js';
+import { sendWhatsAppDocument, sendWhatsAppMessage } from '../whatsapp/whatsapp-client.js';
+import { renderEstimationPdfFile } from '../crm/pdf-generator.js';
 
 const GCM_DOCS_JSON = '/var/www/gcm.enterprises/admin/data/documents.json';
 const GCM_BRIDGE_URL = 'https://gcm.enterprises/admin/api/ai-doc-bridge.php';
@@ -264,15 +266,20 @@ export function registerDocAndDoubtRoutes(router: Router) {
           `*Grand Total:* Rs. ${grandTotal.toLocaleString('en-IN')} ${isGst ? '(Incl. GST)' : '(Cash Bill)'}`,
           ...(partPayment > 0 ? [`*Advance / Part Paid:* Rs. ${partPayment.toLocaleString('en-IN')}`, `*Balance Due:* Rs. ${balanceDue.toLocaleString('en-IN')}`] : []),
           ``,
-          `View / Download Official Copy (with UPI QR & Bank Details):`,
-          `${bridgeJson.view_url}`,
-          ``,
-          `PDF Print Link: ${bridgeJson.pdf_url}`
+          `📄 మీ అధికారిక ${docLabel} PDF డాక్యుమెంట్ పైన అటాచ్ చేశాము.`
         ].join('\n');
 
         try {
-          await sendWhatsAppMessage(cleanPhone, waMsg);
-          whatsappSent = true;
+          const pdfUrl = await renderEstimationPdfFile(payload as any, bridgeJson);
+          const waDocRes = await sendWhatsAppDocument(cleanPhone, pdfUrl, `${bridgeJson.doc_id || 'GCM-Doc'}.pdf`, `${docLabel} (${bridgeJson.doc_id}) - Rs.${grandTotal}`);
+          const waMsgId = waDocRes?.data?.messages?.[0]?.id || null;
+          if (!waDocRes?.success || !waMsgId) {
+            whatsappSent = false;
+            whatsappError = String(waDocRes?.reason || waDocRes?.error?.error?.message || waDocRes?.error || 'WhatsApp delivery not accepted');
+          } else {
+            await sendWhatsAppMessage(cleanPhone, waMsg);
+            whatsappSent = true;
+          }
         } catch (waErr: any) {
           whatsappError = waErr?.message || 'WhatsApp send failed';
         }
@@ -289,6 +296,67 @@ export function registerDocAndDoubtRoutes(router: Router) {
       });
     } catch (err: any) {
       res.status(500).json({ success: false, error: err?.message });
+    }
+  });
+
+  // ── 2b. Share an existing gcm.enterprises doc directly as Official PDF on WhatsApp ──
+  router.post('/share-existing-doc', async (req, res) => {
+    try {
+      const docId = String(req.body?.doc_id || '').trim();
+      const overridePhone = String(req.body?.phone || '').replace(/\D/g, '');
+      if (!docId) return res.status(400).json({ success: false, error: 'doc_id required' });
+
+      const all = loadNonTurnkeyGcmDocs();
+      const doc = (all.docs || []).find((d: any) => String(d.doc_id || d.id) === docId);
+      if (!doc) return res.status(404).json({ success: false, error: 'Document not found in gcm.enterprises sync' });
+
+      const targetPhone = overridePhone.length >= 10 ? overridePhone : String(doc.customer_phone || '').replace(/\D/g, '');
+      if (targetPhone.length < 10) {
+        return res.status(400).json({ success: false, error: 'Customer WhatsApp number not found on this document. Please enter phone.', needs_phone: true });
+      }
+
+      const items = Array.isArray(doc.items) && doc.items.length ? doc.items : [{ description: doc.summary || 'GCM Enterprises Product/Service', qty: 1, unit: 'LOT', rate: Number(doc.grand_total || 0) }];
+      const payload = {
+        doc_type: doc.doc_type || doc.type || 'estimation',
+        is_gst: Boolean(doc.is_gst),
+        customer: {
+          name: String(doc.customer_name || 'Valued Customer'),
+          phone: targetPhone,
+          address: String(doc.customer_address || 'Hyderabad, Telangana'),
+          gstin: String(doc.customer_gstin || '')
+        },
+        items,
+        terms: Array.isArray(doc.terms) ? doc.terms : [],
+        notes: `Synced from gcm.enterprises (${docId})`
+      };
+      const bridgeLike = {
+        doc_id: docId,
+        grand_total: Number(doc.grand_total || 0),
+        view_url: doc.view_url || `https://gcm.enterprises/admin/view.php?id=${encodeURIComponent(docId)}`
+      };
+      db.exec(`CREATE TABLE IF NOT EXISTS doc_share_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, doc_id TEXT, phone TEXT, pdf_url TEXT, status TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP)`);
+      const forceSend = Boolean(req.body?.force);
+      if (!forceSend) {
+        const recent = db.prepare("SELECT id, created_at FROM doc_share_audit WHERE doc_id = ? AND phone = ? AND status = 'sent' AND created_at >= datetime('now', '-5 minutes') LIMIT 1").get(docId, targetPhone) as any;
+        if (recent) {
+          return res.status(409).json({ success: false, duplicate_prevented: true, error: `Duplicate WhatsApp send blocked for ${docId} to ${targetPhone} (already sent at ${recent.created_at}). Pass force=true to resend.` });
+        }
+      }
+      const pdfUrl = await renderEstimationPdfFile(payload as any, bridgeLike as any);
+      const dt = doc.doc_type || doc.type; const docLabel = dt === 'tax_invoice' ? 'GST Tax Invoice' : (dt === 'bill' ? 'Cash Bill' : 'Official Estimation');
+      try { db.exec(`ALTER TABLE doc_share_audit ADD COLUMN provider_message_id TEXT DEFAULT NULL`); } catch {}
+      try { db.exec(`ALTER TABLE doc_share_audit ADD COLUMN error_message TEXT DEFAULT NULL`); } catch {}
+      const waRes = await sendWhatsAppDocument(targetPhone, pdfUrl, `${docId}.pdf`, `${docLabel} (${docId}) - Rs.${Number(doc.grand_total || 0).toLocaleString('en-IN')}`);
+      const providerMsgId = waRes?.data?.messages?.[0]?.id || null;
+      if (!waRes?.success || !providerMsgId) {
+        const errMsg = String(waRes?.reason || waRes?.error?.error?.message || waRes?.error || 'WhatsApp delivery not accepted');
+        db.prepare("INSERT INTO doc_share_audit (doc_id, phone, pdf_url, status, error_message) VALUES (?, ?, ?, 'failed', ?)").run(docId, targetPhone, pdfUrl, errMsg);
+        return res.status(502).json({ success: false, status: 'failed', doc_id: docId, phone: targetPhone, pdf_url: pdfUrl, error: errMsg });
+      }
+      db.prepare("INSERT INTO doc_share_audit (doc_id, phone, pdf_url, status, provider_message_id) VALUES (?, ?, ?, 'sent', ?)").run(docId, targetPhone, pdfUrl, providerMsgId);
+      res.json({ success: true, status: 'sent', provider_message_id: providerMsgId, doc_id: docId, phone: targetPhone, pdf_url: pdfUrl });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err?.message || 'Share failed' });
     }
   });
 
@@ -327,7 +395,7 @@ export function registerDocAndDoubtRoutes(router: Router) {
   router.post('/doubts/generate', async (_req, res) => {
     try {
       ensureDoubtsTable();
-      const lessons = db.prepare(`SELECT id, title, corrected_transcript FROM teaching_lessons WHERE status = 'approved' ORDER BY rowid DESC LIMIT 20`).all() as any[];
+      const lessons = db.prepare(`SELECT id, title, corrected_transcript FROM teaching_lessons WHERE status = 'approved' ORDER BY rowid ASC LIMIT 500`).all() as any[];
       const existing = db.prepare(`SELECT question_te, question_en FROM ai_doubts_queue`).all() as any[];
       const existingSet = new Set(existing.map((e) => String(e.question_te || '').slice(0, 60)));
 
@@ -413,7 +481,9 @@ Return STRICT JSON array of objects:
       ensureDoubtsTable();
       const id = req.params.id;
       const answer = String(req.body?.answer || '').trim();
-      if (!answer) return res.status(400).json({ success: false, error: 'Answer text is required.' });
+      if (!answer || /opened in train ai agents/i.test(answer)) {
+        return res.status(400).json({ success: false, error: 'Explicit valid owner answer text is required (placeholders rejected).' });
+      }
 
       const doubt = db.prepare(`SELECT * FROM ai_doubts_queue WHERE id = ?`).get(id) as any;
       if (!doubt) return res.status(404).json({ success: false, error: 'Doubt not found.' });
@@ -429,10 +499,11 @@ Return STRICT JSON array of objects:
 
       db.prepare(`
         UPDATE ai_doubts_queue
-        SET status = 'answered', owner_answer = ?, updated_at = CURRENT_TIMESTAMP
+        SET status = 'answered', owner_answer = ?, published_lesson_id = ?, approval_status = 'approved', resolved_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
         WHERE id = ?
-      `).run(answer, id);
+      `).run(answer, lesson.id, id);
 
+      void autoReplenishDoubtsIfLow();
       res.json({ success: true, id, lesson_id: lesson.id });
     } catch (err: any) {
       res.status(500).json({ success: false, error: err?.message });

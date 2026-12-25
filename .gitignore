@@ -11,3 +11,8 @@ logs/
 *.bak*
 *.bak_*
 .DS_Store
+.asterisk_secrets
+public/estimations/
+*.jks
+*.keystore
+local.properties

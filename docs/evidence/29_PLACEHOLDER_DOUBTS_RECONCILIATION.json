@@ -1,0 +1,33 @@
+{
+  "reconciled_count": 4,
+  "items": [
+    {
+      "id": "DOUBT-1798082706763-386",
+      "topic": "GST & Transport Conflict in Quotations",
+      "old_answer": "Opened in Train AI Agents for voice coaching.",
+      "old_status": "answered",
+      "action": "reopened_to_pending"
+    },
+    {
+      "id": "DOUBT-1798082706768-30",
+      "topic": "Advance Payment Terms Mismatch",
+      "old_answer": "Opened in Train AI Agents (Mobile Voice)",
+      "old_status": "answered",
+      "action": "reopened_to_pending"
+    },
+    {
+      "id": "DOUBT-1798082706770-493",
+      "topic": "Artificial Grass Wastage & Cutting Policy",
+      "old_answer": "Opened in Train AI Agents for voice coaching.",
+      "old_status": "answered",
+      "action": "reopened_to_pending"
+    },
+    {
+      "id": "DOUBT-1798082706772-173",
+      "topic": "Jhola Installation Payment and Timing",
+      "old_answer": "Opened in Train AI Agents for voice coaching.",
+      "old_status": "answered",
+      "action": "reopened_to_pending"
+    }
+  ]
+}

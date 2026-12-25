@@ -1,0 +1,13 @@
+{
+  "executed_at": "2026-12-25T16:03:21Z",
+  "apk_version": "3.22.0",
+  "version_code": 36,
+  "sha256": "2797c685cb21df506acc62f328e23cd6d3beff6eb6e8f0407ec6b5dfb275e3ed",
+  "signing_scheme_v2": true,
+  "emulator": "Android 14 (API 34) arm64-v8a headless emulator-5554",
+  "boot_status": "PASSED",
+  "install_status": "PASSED",
+  "launch_status": "PASSED",
+  "authenticated_subscreens_tested_on_emulator": false,
+  "notes": "v3.22.0 adds inline Resource upload/voice/resolve and Call Detail Owner Feedback/Follow-up/Customer Journey cards"
+}

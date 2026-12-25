@@ -1,0 +1,30 @@
+Finding_ID,Priority,Original_Problem,Status,Evidence_And_Fix
+F01,P0,Opening voice training completes a doubt,VERIFIED,"Removed placeholder POST in Web+Android, server rejects placeholders (400), links published_lesson_id atomically, reopened 4 old placeholders"
+F02,P0,Bad answer can pass as clean,VERIFIED,Removed early !hasRealMistakes gate & 3500-char limit; fails closed when AI key missing
+F03,P0,Fallback publishes approved lesson without AI,VERIFIED,Removed fallback approved AUTO-LESSON & applied_to_all_24=1; stays pending_ai_review
+F04,P0,Failed PDF send recorded as sent,PARTIAL_EXTERNAL,Fixed /share-existing-doc & /create-and-share-doc to require provider wamid & store failed on error; live Meta Cloud delivery awaits owner test recipient
+F05,P0,Resource resolved with no lesson,VERIFIED,Fixed approve_knowledge to write valid teaching_lessons columns without swallowing errors
+F06,P0,Android feedback & callback field mismatch,VERIFIED,"Aligned note||feedback_text, phone||customer_phone, due_at||scheduled_at + leads.scheduled_callback_at sync"
+F07,P1,Agent activity overstated,VERIFIED,Removed Lalitha inheritance in /agent-roster; absent agents show 0 (CONFIGURED_UNUSED)
+F08,P1,SIP placeholders counted as repeat callers,VERIFIED,Valid 10-digit/E.164 phone guard; anonymous SIP-Inbound excluded from customer memory
+F09,P1,Latest request lost (turn 16),VERIFIED,caller-memory.ts queries ORDER BY rowid DESC LIMIT 14 + reverse()
+F10,P1,Android journey reads wrong keys,VERIFIED,/customer-journey/:phone returns lead + message_count alongside leads + whatsapp_conversations; CallsScreen.kt updated
+F11,P1,Misleading integration health,VERIFIED,/system-health checks real GCM_BRIDGE_SECRET & WHATSAPP_ACCESS_TOKEN + PHONE_NUMBER_ID
+F12,P1,Exotel split track filenames disagree,VERIFIED,exotel-voice-stream.ts writes .customer.wav/.ai.wav & audio endpoint supports both . and -
+F13,P1,Retry reports success without execution,VERIFIED,/dead-letter-jobs/:id/retry returns 404 on missing ID & sets retry_queued
+F14,P1,Audited count hides same-tick collisions,VERIFIED,Added random entropy suffix to impId in autonomous-call-trainer.ts
+F15,P1,Notification list loses coverage (30/106),VERIFIED,Backfills ALL pending/open/reopened doubts into system_notifications without LIMIT 30 & syncs resolution
+F16,P1,Escalations include dismissed items,VERIFIED,"doubt-escalation-service.ts restricts to status IN (pending,open,reopened)"
+F17,P1,New doubts scan limited to 20 recent lessons,VERIFIED,Rotating doubt_scan_offset across ALL approved lessons + explicit scan_status (ai_provider_unavailable|scan_failed|no_gaps_found|new_question_generated) implemented in autonomous-call-trainer.ts
+F18,P1,Covered does not guarantee pricing readiness,VERIFIED,"Knowledge penalty capped at 25; 44/50 COVERED, 6 PARTIAL, 0 MISSING"
+F19,P1,Publication badges vs behavioral tests,PARTIAL_EXTERNAL,222/222 lesson-language matrix verified; live 6-language voice behavioral suite pending PSTN DEPLOY-003
+F20,P1,Automatic translation chain unproven,VERIFIED,"Chunked >40-turn translation + playable Telugu explanation WAV clip (/review-clips/:id/audio) implemented; 41-turn Hindi test passed (41/41 turns, 2 chunks, HTTP 200 WAV clip)"
+F21,P1,Metrics writer lacks live call site,PARTIAL_EXTERNAL,recordVoiceLatencySample exported in unified-voice-core.ts; live PSTN metrics await DEPLOY-003
+F22,P1,Stage update lacks evidence checks,VERIFIED,/pipeline-stage/:leadId returns 404 on missing lead
+F23,P1,Printed PDF differs from official doc,PARTIAL_EXTERNAL,Official gcm.enterprises bridge prioritized; live authorized official PDF WhatsApp test pending TEST-005
+F24,P1,Tracker counts labels vs live checks,VERIFIED,All evidence files & Phase 9 artifacts regenerated from single live DB snapshot
+F25,P1,Sanitized export breaks builds,VERIFIED,Syntax-preserving sanitization passes node --check & SQLite schema load
+F26,P1,Deployment files omit chat-gcm,VERIFIED,deployment/ecosystem.config.js & deploy-gcm.sh exported in source review archive
+F27,P2,Missed opportunities depend on recorded mistakes,VERIFIED,Expanded /missed-opportunities with turn_level_commercial_scan independent of mistakes_found_json
+F28,P1,Bell count and inbox read different data,VERIFIED,refreshGlobalNotifBell() reads authoritative /api/admin/gcm-ai/notifications unread_count
+F29,P2,Recording inventory classifies side tracks as orphans,VERIFIED,/unmatched-recordings excludes .customer.wav/.ai.wav/-customer.wav/-ai.wav side tracks

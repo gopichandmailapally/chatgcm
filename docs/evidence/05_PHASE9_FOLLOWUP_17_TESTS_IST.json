@@ -1,0 +1,6 @@
+{
+  "tz": "Asia/Kolkata",
+  "passed": 17,
+  "total": 17,
+  "output": "PASS Exotel note and voice log persisted once\nPASS Customer specs exclude agent examples\nPASS Legacy note preserved\nPASS Asterisk note upsert\nPASS Latest turn recalled\nPASS One callback and no duplicate courtesy message\nPASS Second requested callback works\nPASS Opted out delivery suppressed\nPASS Allowed delivery once with state change\nPASS Suppressed auto_follow_up_paused=1\nPASS Suppressed is_blacklisted=1\nPASS Suppressed snooze_until=datetime('now','+1 day')\nPASS Suppressed human_takeover=1\nPASS Suppressed opt_out=1\nPASS Future callback takes precedence\nPASS Estimation stage eligible\nPASS Older eligible lead not starved\n17/17 passed\n"
+}

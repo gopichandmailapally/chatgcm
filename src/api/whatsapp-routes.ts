@@ -370,30 +370,37 @@ whatsappRouter.post('/webhook', (req, res) => {
       let priorCallNote = '';
       let hasCallNotesSummary = false;
       try {
-        const noteRow = db.prepare(`SELECT customer_name, specs_requested, measurements_given, measurements_adjusted, important_points FROM agent_call_notes WHERE customer_phone LIKE ? ORDER BY created_at DESC LIMIT 1`).get(`%${cleanPhone}%`) as any;
-        const lastCall = db.prepare(`SELECT product_interest, summary_text FROM voice_call_logs WHERE caller_phone LIKE ? ORDER BY created_at DESC LIMIT 1`).get(`%${cleanPhone}%`) as any;
-        if ((noteRow || lastCall) && history.length <= 2) {
+        const tail10 = cleanPhone.slice(-10);
+        const noteRow = db.prepare(`SELECT customer_name, specs_requested, measurements_given, measurements_adjusted, important_points FROM agent_call_notes WHERE replace(replace(customer_phone,'+',''),' ','') LIKE ? ORDER BY created_at DESC LIMIT 1`).get(`%${tail10}`) as any;
+        const lastCall = db.prepare(`SELECT intent_summary, transcript FROM voice_call_logs WHERE replace(replace(phone,'+',''),' ','') LIKE ? ORDER BY created_at DESC LIMIT 1`).get(`%${tail10}`) as any;
+        if ((noteRow || lastCall) && history.length <= 3) {
           const pts: string[] = [];
-          if (noteRow?.specs_requested) pts.push(`• *Specs:* ${noteRow.specs_requested}`);
+          if (noteRow?.specs_requested) pts.push(`• *Product / Specs:* ${noteRow.specs_requested}`);
           if (noteRow?.measurements_adjusted || noteRow?.measurements_given) pts.push(`• *Measurements:* ${noteRow.measurements_adjusted || noteRow.measurements_given}`);
-          if (noteRow?.important_points) pts.push(`• *Key Points:* ${noteRow.important_points}`);
+          if (noteRow?.important_points) pts.push(`• *Call Discussion Points:*\n${noteRow.important_points}`);
           if (pts.length > 0) {
             hasCallNotesSummary = true;
             const cname = noteRow?.customer_name ? ` ${noteRow.customer_name}` : '';
-            priorCallNote = `Namaste${cname}! Earlier on our phone call we noted these details:\n${pts.join('\n')}\n\nPlease confirm if everything above is okay so we can proceed from here — `;
+            priorCallNote = `🙏 *నమస్కారం${cname}!* మన ఫోన్ కాల్‌లో మాట్లాడిన వివరాలు ఇక్కడ ఉన్నాయి:\n\n${pts.join('\n')}\n\n`;
           } else if (lastCall) {
-            const prod = lastCall.product_interest || 'our services';
-            priorCallNote = `Namaste! Earlier we spoke on call regarding *${prod}*. Just confirming we are continuing right from our call discussion — `;
+            const prod = lastCall.intent_summary || 'our services';
+            hasCallNotesSummary = true;
+            priorCallNote = `🙏 *నమస్కారం!* ఇందాక మనం ఫోన్ కాల్‌లో *${prod}* గురించి మాట్లాడాము.\n\n`;
           }
         }
       } catch {}
 
-      // Initial "Hi" Greeting -> Ask Full Name & Exact Location first (no premature photo/spec dump)
+      // Initial "Hi" Greeting -> If prior phone call exists, continue directly from call notes (NO generic reset!)
       const isSimpleHi = /^(hi|hello|hey|namaste|hii+|good morning|good evening|హాయ్|నమస్తే)[!.,\s]*$/i.test(incomingText.trim());
       let replyText = '';
       let aiResponse: any = {};
-      if (isSimpleHi && history.length <= 1 && (!customerName || customerName === 'Valued Customer' || customerName === 'WhatsApp User')) {
-        replyText = `${priorCallNote}Namaste from *GCM Enterprises Sales Team*! How can we help you today? Could you please share your *Full Name* and *Exact Location / City* so our team can assist you properly?`;
+      if (isSimpleHi && priorCallNote) {
+        const needNameLoc = (!customerName || customerName === 'Valued Customer' || customerName === 'WhatsApp User' || customerName.startsWith('Voice Caller'))
+          ? `దయచేసి మీ *పూర్తి పేరు*, *లొకేషన్ (City/Area)* మరియు మీ *బాల్కనీ/సైట్ ఫోటోలు* ఇక్కడే షేర్ చేయండి. వెంటనే మీకు ఫైనల్ *gcm.enterprises* ఎస్టిమేషన్ (Terms & Conditions తో సహా) పంపుతాము.`
+          : `దయచేసి మీ *లొకేషన్ (Area)* మరియు *బాల్కనీ/సైట్ ఫోటోలు* ఇక్కడే షేర్ చేయండి. వెంటనే ఫైనల్ *gcm.enterprises* ఎస్టిమేషన్ పంపుతాము.`;
+        replyText = `${priorCallNote}${needNameLoc}`;
+      } else if (isSimpleHi && history.length <= 1 && (!customerName || customerName === 'Valued Customer' || customerName === 'WhatsApp User')) {
+        replyText = `Namaste from *GCM Enterprises Sales Team*! How can we help you today? Could you please share your *Full Name* and *Exact Location / City* so our team can assist you properly?`;
       } else {
         aiResponse = await processChatConversation({
           websiteId: resolvedWebsiteId,

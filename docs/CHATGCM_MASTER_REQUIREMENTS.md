@@ -1,0 +1,118 @@
+# ChatGCM Master Requirements\n\nUpdated: 2026-12-25T12:12:53Z\nTotal Tracked Requirements: 118\n\n- **AUDIT-001** (SEC-02): Inspect complete repository, architecture, AI, STT/TTS, voice, DB, workers — `VERIFIED IN PRODUCTION`
+- **AUDIT-002** (SEC-02): Classify all modules (functional, partial, disconnected, failing silently) — `VERIFIED IN PRODUCTION`
+- **AUDIT-003** (SEC-02): Compare source code vs deployed Hostinger runtime — `VERIFIED IN PRODUCTION`
+- **AUDIT-004** (SEC-02): Create evidence-based point-by-point root cause report — `VERIFIED IN PRODUCTION`
+- **DOUBT-001** (SEC-03): Investigate why AI Doubts stayed at 0 after answering original 4 — `VERIFIED IN PRODUCTION`
+- **DOUBT-002** (SEC-03): Trace original 4 doubts individually (ID, timestamp, source, resolution) — `VERIFIED IN PRODUCTION`
+- **DOUBT-003** (SEC-03): Prove actual cause of 4-doubt limitation — `VERIFIED IN PRODUCTION`
+- **DOUBT-004** (SEC-03): Build continuously operating AI Doubt Discovery Engine — `VERIFIED IN PRODUCTION`
+- **DOUBT-005** (SEC-03): Trigger gap evaluation after training, doubt answers, calls, complaints — `PARTIALLY IMPLEMENTED`
+- **DOUBT-006** (SEC-03): Configurable scheduled scans (15m incremental, 6h coverage, 24h full) — `PARTIALLY IMPLEMENTED`
+- **DOUBT-007** (SEC-03): Show truthful zero-doubt status with worker heartbeat & pending counts — `PARTIALLY IMPLEMENTED`
+- **DOUBT-008** (SEC-03): Prevent duplicate/artificial doubts — `VERIFIED IN PRODUCTION`
+- **KNOWLEDGE-001** (SEC-04): Complete inventory of all owner-taught business topics — `VERIFIED IN PRODUCTION`
+- **KNOWLEDGE-002** (SEC-04): Review all 50 business areas (nets, grills, duct, elevation, joola, transport, GST) — `PARTIALLY IMPLEMENTED`
+- **KNOWLEDGE-003** (SEC-04): Verify per-product rules (info, measurements, pricing, exceptions, inspection) — `PARTIALLY IMPLEMENTED`
+- **KNOWLEDGE-004** (SEC-04): Generate scenario-based knowledge gaps without inventing prices — `VERIFIED IN PRODUCTION`
+- **KNOWLEDGE-005** (SEC-04): Build Knowledge Coverage Dashboard with documented formula — `IMPLEMENTED BUT NOT TESTED`
+- **AGENT-001** (SEC-05): Multi-agent logical review workflow (Sales, Pricing, Tech, QA, Memory, etc.) — `PARTIALLY IMPLEMENTED`
+- **AGENT-002** (SEC-05): Independent post-call review pipeline — `VERIFIED IN PRODUCTION`
+- **AGENT-003** (SEC-05): Agent Collaboration Activity page with structured findings — `PARTIALLY IMPLEMENTED`
+- **AGENT-004** (SEC-05): Consolidate conflicting agent findings into single owner doubt — `VERIFIED IN PRODUCTION`
+- **AGENT-005** (SEC-05): Avoid redundant model execution using shared transcripts — `VERIFIED IN PRODUCTION`
+- **CALL-001** (SEC-06): Dedicated main left-side navigation item: Call Recordings — `VERIFIED IN PRODUCTION`
+- **CALL-002** (SEC-06): Dedicated views/filters (All, With Issues, Repeat Callers, 0s Pings, etc.) — `PARTIALLY IMPLEMENTED`
+- **CALL-003** (SEC-06): Enriched call record (Name, Phone, Call Count, Notes, Agent, Duration, Issues) — `VERIFIED IN PRODUCTION`
+- **CALL-004** (SEC-06): Access-controlled audio playback — `VERIFIED IN PRODUCTION`
+- **CALL-005** (SEC-06): Separate customer/AI tracks or speaker-labeled playback — `PARTIALLY IMPLEMENTED`
+- **BUG-001** (SEC-07): Investigate all 0s / 0 turns / empty transcript / false Clean calls — `VERIFIED IN PRODUCTION`
+- **BUG-002** (SEC-07): Trace full call lifecycle from initiation to dashboard — `VERIFIED IN PRODUCTION`
+- **BUG-003** (SEC-07): Verify timestamps, duration units, WS closure, DB commits — `VERIFIED IN PRODUCTION`
+- **BUG-004** (SEC-07): Validate stored WAV files using ffprobe / RIFF header inspection — `VERIFIED IN PRODUCTION`
+- **BUG-005** (SEC-07): Safe historical repair & classification (no fabricated data) — `IMPLEMENTED BUT NOT TESTED`
+- **BUG-006** (SEC-07): Distinguish unanswered/empty ping vs verified connected call — `VERIFIED IN PRODUCTION`
+- **UI-CALL-001** (SEC-08): Dedicated professional call detail inspector — `VERIFIED IN PRODUCTION`
+- **UI-CALL-002** (SEC-08): Structured detail sections (Profile, Info, Audio, Transcript, Quality, Timeline) — `PARTIALLY IMPLEMENTED`
+- **UI-CALL-003** (SEC-08): Full-featured audio player (play/pause, seek, speed, waveform) — `PARTIALLY IMPLEMENTED`
+- **UI-CALL-004** (SEC-08): Color-coded issue timeline (Red delay, Amber noise/interrupt, Blue/Slate turns) — `VERIFIED IN PRODUCTION`
+- **UI-CALL-005** (SEC-08): Clickable issue markers seeking audio & showing context — `PARTIALLY IMPLEMENTED`
+- **UI-CALL-006** (SEC-08): Measurable quality metrics replacing vague Lalitha smooth labels — `VERIFIED IN PRODUCTION`
+- **VOICE-001** (SEC-09): Audio-based quality evaluation (silence, delay, interruption, noise) — `VERIFIED IN PRODUCTION`
+- **VOICE-002** (SEC-09): Separate latency measurement (STT, LLM, RAG, TTS, network) — `NOT IMPLEMENTED`
+- **VOICE-003** (SEC-09): Fix false interruption from background noise — `PARTIALLY IMPLEMENTED`
+- **VOICE-004** (SEC-09): Genuine interruption context preservation — `PARTIALLY IMPLEMENTED`
+- **VOICE-005** (SEC-09): False interruption recovery without restarting script — `PARTIALLY IMPLEMENTED`
+- **VOICE-006** (SEC-09): Controlled 18-scenario voice testing suite — `NOT IMPLEMENTED`
+- **LANG-001** (SEC-10): Support 6 languages (Telugu, English, Hindi, Tamil, Kannada, Malayalam) — `VERIFIED IN PRODUCTION`
+- **LANG-002** (SEC-10): Original transcript + Telugu & English translations in review — `PARTIALLY IMPLEMENTED`
+- **LANG-003** (SEC-10): Cross-language mistake explanation for Telugu owner — `PARTIALLY IMPLEMENTED`
+- **LANG-004** (SEC-10): Telugu voice correction -> all language agents + regression — `VERIFIED IN PRODUCTION`
+- **MEMORY-001** (SEC-11): Persistent customer memory across calls — `VERIFIED IN PRODUCTION`
+- **MEMORY-002** (SEC-11): Unified customer profile — `PARTIALLY IMPLEMENTED`
+- **MEMORY-003** (SEC-11): Consistent phone normalization (+91 / 91 / 10-digit) — `VERIFIED IN PRODUCTION`
+- **MEMORY-004** (SEC-11): Pre-answer customer history retrieval within latency budget — `VERIFIED IN PRODUCTION`
+- **MEMORY-005** (SEC-11): Contextual returning-customer greeting — `VERIFIED IN PRODUCTION`
+- **MEMORY-006** (SEC-11): Show returning customer call counts & notes in dashboard — `VERIFIED IN PRODUCTION`
+- **MEMORY-007** (SEC-11): Visual Customer Journey Timeline — `NOT IMPLEMENTED`
+- **LEARN-001** (SEC-12): Automatic recording review pipeline with durable statuses — `VERIFIED IN PRODUCTION`
+- **LEARN-002** (SEC-12): Dedicated learning dashboard with real audited vs pending counts — `VERIFIED IN PRODUCTION`
+- **LEARN-003** (SEC-12): AI Learning Activity Feed with source recording & mistake — `VERIFIED IN PRODUCTION`
+- **LEARN-004** (SEC-12): Real evidence-backed learning events only (no fake events) — `VERIFIED IN PRODUCTION`
+- **LEARN-005** (SEC-12): Version-controlled knowledge with rollback — `VERIFIED IN PRODUCTION`
+- **LEARN-006** (SEC-12): Distinguish prompt/KB update vs neural fine-tuning — `VERIFIED IN PRODUCTION`
+- **LEARN-007** (SEC-12): Protect against unverified customer claims becoming global rules — `VERIFIED IN PRODUCTION`
+- **NOTIFY-001** (SEC-13): Central Notification Center (top bell + sidebar + mobile) — `PARTIALLY IMPLEMENTED`
+- **NOTIFY-002** (SEC-13): Support all notification categories — `PARTIALLY IMPLEMENTED`
+- **NOTIFY-003** (SEC-13): Structured notification fields (ID, severity, source, timestamp, action) — `VERIFIED IN PRODUCTION`
+- **NOTIFY-004** (SEC-13): Notification actions (read, resolve, answer, open recording) — `PARTIALLY IMPLEMENTED`
+- **NOTIFY-005** (SEC-13): Link doubt -> notification -> resolution lifecycle — `VERIFIED IN PRODUCTION`
+- **NOTIFY-006** (SEC-13): Reliable updates with reconnection — `VERIFIED IN PRODUCTION`
+- **RESOURCE-001** (SEC-14): AI Resource Requests module — `VERIFIED IN PRODUCTION`
+- **RESOURCE-002** (SEC-14): Support all resource request types — `PARTIALLY IMPLEMENTED`
+- **RESOURCE-003** (SEC-14): Explain what is missing, why, and impact — `VERIFIED IN PRODUCTION`
+- **RESOURCE-004** (SEC-14): Owner actions (upload, text, voice, approve, mark provided) — `PARTIALLY IMPLEMENTED`
+- **TRAIN-001** (SEC-15): In-app Owner Voice Training Center — `VERIFIED IN PRODUCTION`
+- **TRAIN-002** (SEC-15): Natural Telugu-English conversational training — `VERIFIED IN PRODUCTION`
+- **TRAIN-003** (SEC-15): Start/Pause/Resume/Stop, transcript, rules, preview, approve, rollback — `VERIFIED IN PRODUCTION`
+- **TRAIN-004** (SEC-15): Single Telugu rule -> all 6 language agents — `VERIFIED IN PRODUCTION`
+- **TRAIN-005** (SEC-15): Preserve Lalitha voice & natural regional style — `VERIFIED IN PRODUCTION`
+- **TRAIN-006** (SEC-15): Per-language publication & verification status — `PARTIALLY IMPLEMENTED`
+- **BILL-001** (SEC-16): Audit Estimations & Bills; keep gcm.enterprises authoritative — `VERIFIED IN PRODUCTION`
+- **BILL-002** (SEC-16): Audit working WhatsApp PDF workflow — `VERIFIED IN PRODUCTION`
+- **BILL-003** (SEC-16): Internal bridge: gcm.enterprises -> Official PDF -> WhatsApp — `VERIFIED IN PRODUCTION`
+- **BILL-004** (SEC-16): Exclude Credit Book / Khata Book / supplier purchase prices — `VERIFIED IN PRODUCTION`
+- **BILL-005** (SEC-16): Pre-quotation verification checklist — `VERIFIED IN PRODUCTION`
+- **BILL-006** (SEC-16): Remove duplicate editing forms from ChatGCM — `VERIFIED IN PRODUCTION`
+- **BILL-007** (SEC-16): Duplicate send & integrity safeguards — `PARTIALLY IMPLEMENTED`
+- **SALES-001** (SEC-17): Complete customer journey stage tracking — `PARTIALLY IMPLEMENTED`
+- **SALES-002** (SEC-17): Evaluate sales execution on every call — `VERIFIED IN PRODUCTION`
+- **SALES-003** (SEC-17): Missed sales opportunity review — `PARTIALLY IMPLEMENTED`
+- **SALES-004** (SEC-17): Require verifiable order evidence for conversion — `VERIFIED IN PRODUCTION`
+- **DESIGN-001** (SEC-18): Audit & upgrade ChatGCM admin UI — `PARTIALLY IMPLEMENTED`
+- **DESIGN-002** (SEC-18): Clean light design system, readable contrast, clear states — `VERIFIED IN PRODUCTION`
+- **DESIGN-003** (SEC-18): Structured left-side navigation — `PARTIALLY IMPLEMENTED`
+- **DESIGN-004** (SEC-18): Native mobile navigation & patterns (ChatGCM.apk) — `VERIFIED IN PRODUCTION`
+- **DESIGN-005** (SEC-18): 44-48px touch targets & responsive layout — `VERIFIED IN PRODUCTION`
+- **HEALTH-001** (SEC-19): Real System Health page (AI, STT/TTS, DB, Disk, CPU, RAM, Workers) — `IMPLEMENTED BUT NOT TESTED`
+- **HEALTH-002** (SEC-19): Worker heartbeat, last run, error, queue length metrics — `IMPLEMENTED BUT NOT TESTED`
+- **HEALTH-003** (SEC-19): Genuine functional health checks (not just process online) — `IMPLEMENTED BUT NOT TESTED`
+- **HEALTH-004** (SEC-19): Recovery mechanisms (retries, backoff, dead-letter, alerts) — `PARTIALLY IMPLEMENTED`
+- **HEALTH-005** (SEC-19): Benchmark Hostinger VPS resources before heavy workloads — `VERIFIED IN PRODUCTION`
+- **APPROVAL-001** (SEC-20): Owner Approval Center for pricing, discounts, rules, high-value quotes — `VERIFIED IN PRODUCTION`
+- **APPROVAL-002** (SEC-20): Detailed approval context & actions (no hardcoded 4% discount) — `VERIFIED IN PRODUCTION`
+- **APPROVAL-003** (SEC-20): Propagate approved / block rejected decisions with audit log — `VERIFIED IN PRODUCTION`
+- **TEST-001** (SEC-21): Comprehensive automated & controlled testing — `IN PROGRESS`
+- **TEST-002** (SEC-21): Mandatory AI Doubts 14-point test — `IN PROGRESS`
+- **TEST-003** (SEC-21): Mandatory repeat-customer 10-point test — `IN PROGRESS`
+- **TEST-004** (SEC-21): Mandatory 15-case recording test — `PARTIALLY IMPLEMENTED`
+- **TEST-005** (SEC-21): Mandatory billing & WhatsApp integration test — `PARTIALLY IMPLEMENTED`
+- **TEST-006** (SEC-21): 1,000-scenario multilingual test suite (text/sim/voice labeled) — `NOT IMPLEMENTED`
+- **TEST-007** (SEC-21): Evidence-gated verification (failed test blocks VERIFIED) — `VERIFIED IN PRODUCTION`
+- **DEPLOY-001** (SEC-22): 24/7 independent Hostinger operation (MacBook off) — `VERIFIED IN PRODUCTION`
+- **DEPLOY-002** (SEC-22): Backups, migration safety, secret protection — `VERIFIED IN PRODUCTION`
+- **DEPLOY-003** (SEC-22): Disclose external SIP trunk status without blocking independent modules — `BLOCKED`
+- **STATUS-001** (SEC-23): Permanent Implementation & Verification Status page in ChatGCM — `IMPLEMENTED BUT NOT TESTED`
+- **STATUS-002** (SEC-23): Real counts of verified, partial, pending, blocked, failed items — `IMPLEMENTED BUT NOT TESTED`
+- **STATUS-003** (SEC-23): Per-requirement detail table with root cause & evidence — `IMPLEMENTED BUT NOT TESTED`
+- **STATUS-004** (SEC-23): Status filters (All, Critical, Completed, Pending, Blocked, etc.) — `IMPLEMENTED BUT NOT TESTED`
+- **STATUS-005** (SEC-23): Export options (JSON, CSV, Copy Pending) — `IMPLEMENTED BUT NOT TESTED`

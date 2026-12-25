@@ -41,7 +41,7 @@ window.alert = (m) => showGcmToast(m);
 // ── Global Authenticated Fetch Interceptor & Session Security ───────────────
 const _nativeFetch = window.fetch;
 window.fetch = async function(resource, init = {}) {
-  const token = localStorage.getItem('chatgcm_token') || localStorage.getItem('adminKey') || '';
+  const token = localStorage.getItem('chatgcm_token') || localStorage.getItem('gcm_admin_token') || localStorage.getItem('adminKey') || '';
   init.headers = init.headers || {};
   if (init.headers instanceof Headers) {
     if (token && !init.headers.has('Authorization')) {
@@ -67,7 +67,10 @@ window.fetch = async function(resource, init = {}) {
   const response = await _nativeFetch(resource, init);
   if (response.status === 401 && !String(resource).includes('/api/admin/login')) {
     localStorage.removeItem('chatgcm_token');
+    localStorage.removeItem('gcm_admin_token');
     localStorage.removeItem('adminKey');
+    localStorage.removeItem('gcm_admin_user');
+    localStorage.removeItem('gcm_admin_expires_at');
     window.location.replace('/login.html');
   }
   return response;
@@ -75,7 +78,10 @@ window.fetch = async function(resource, init = {}) {
 
 window.adminSignOut = function() {
   localStorage.removeItem('chatgcm_token');
+  localStorage.removeItem('gcm_admin_token');
   localStorage.removeItem('adminKey');
+  localStorage.removeItem('gcm_admin_user');
+  localStorage.removeItem('gcm_admin_expires_at');
   localStorage.removeItem('userRole');
   window.location.replace('/login.html');
 };
@@ -3365,22 +3371,70 @@ async function loadGcmAiStudio() {
     }
     loadNegotiationRatesTable();
 
-    // Audits & Clips (Clickable Call Timeline + Gap/Error Inspector)
+    // Audits & Clips (Clickable Call Timeline + Gap/Error Inspector + Autonomous Self-Fixes)
     const auditsEl = document.getElementById('gcm-ai-audits-list');
     if (auditsEl) {
-      auditsEl.innerHTML = (data.callAudits || []).length
+      let impHtml = '';
+      try {
+        const ir = await fetch('/api/admin/gcm-ai/autonomous-improvements');
+        const idata = await ir.json();
+        const imps = idata.improvements || [];
+        if (imps.length) {
+          impHtml = `<div style="margin-bottom:14px; padding:12px; border-radius:10px; background:#f0fdf4; border:1px solid #bbf7d0;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+              <div style="font-weight:700; color:#166534;">🤖 Autonomous 24-Agent Self-Learning, Notification Center & Recording Auditor</div>
+              <button class="btn btn-sm btn-primary" type="button" onclick="window.runPendingRecordingAuditNow(this)">⚡ Audit Pending Recordings & Scan Doubts</button>
+            </div>
+            ${idata.stats ? `<div style="font-size:12px; color:#1e293b; margin-bottom:8px; padding:6px 10px; background:#ffffff; border-radius:8px; border:1px solid #dcfce7;">
+              🎙️ <strong>Recordings Audited:</strong> ${idata.stats.audited_count} / ${idata.stats.auditable_recordings} (<strong>Pending:</strong> ${idata.stats.pending_count}) &bull;
+              🧠 <strong>Auto-Learned Rules:</strong> ${idata.stats.auto_lessons_count} &bull;
+              ❓ <strong>Pending Doubts:</strong> ${idata.stats.pending_doubts_count} &bull;
+              🛠️ <strong>Resource Requests:</strong> ${idata.stats.resource_requests_count}
+            </div>` : ''}
+            ${(idata.notifications || []).length ? `<div style="margin-bottom:8px; padding:8px 10px; background:#fffbeb; border-radius:8px; border:1px solid #fde68a;">
+              <div style="font-size:12px; font-weight:700; color:#92400e; margin-bottom:4px;">🔔 Notification Center (${idata.notifications.length} Active Alerts)</div>
+              ${idata.notifications.slice(0, 5).map(n => `<div style="font-size:12px; color:#451a03; margin-top:3px;">• <strong>${escapeHtml(n.title)}:</strong> ${escapeHtml(String(n.body || '').slice(0, 140))}</div>`).join('')}
+            </div>` : ''}
+            ${imps.slice(0, 6).map(im => {
+              const badge = im.status === 'needs_owner_resource'
+                ? '<span class="badge badge-danger">🛠️ Owner Resource Needed</span>'
+                : (im.status === 'clean' ? '<span class="badge badge-green">✅ Clean Call (Expert)</span>' : '<span class="badge badge-primary">🧠 Self-Fixed & Applied to 24 Agents</span>');
+              return `<div style="padding:8px 10px; margin-bottom:6px; background:#ffffff; border-radius:8px; border:1px solid #dcfce7;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                  <strong>${escapeHtml(im.call_agent_name || 'Lalitha')}</strong>
+                  ${badge}
+                </div>
+                ${im.peer_discussion ? `<div style="font-size:12px; color:#334155; margin-top:4px; white-space:pre-line;">${escapeHtml(im.peer_discussion)}</div>` : ''}
+                ${im.self_learned_rule ? `<div style="font-size:12px; color:#15803d; margin-top:4px;"><strong>Rule:</strong> ${escapeHtml(im.self_learned_rule)}</div>` : ''}
+                ${im.resource_request ? `<div style="font-size:12px; color:#b91c1c; margin-top:4px;"><strong>Owner Action Needed:</strong> ${escapeHtml(im.resource_request)}</div>` : ''}
+              </div>`;
+            }).join('')}
+          </div>`;
+        }
+      } catch {}
+      auditsEl.innerHTML = impHtml + ((data.callAudits || []).length
         ? data.callAudits.map(a => {
             const durSec = a.duration_ms ? Math.round(a.duration_ms / 1000) : 0;
+            const callerTitle = a.caller_name ? `${escapeHtml(a.caller_name)} (${escapeHtml(a.phone || 'SIP')})` : escapeHtml(a.phone || 'SIP-Inbound');
+            const callsTag = (a.caller_call_count || 0) > 1 ? `<span class="badge badge-blue" style="margin-left:6px;">${a.caller_call_count} calls</span>` : '';
+            const agentTag = a.assigned_agent_name ? `<span class="badge badge-amber" style="margin-left:6px;">${escapeHtml(a.assigned_agent_name)}</span>` : '';
+            let errBadges = '';
+            try {
+              const m = JSON.parse(a.mistakes_found_json || '[]');
+              if (Array.isArray(m) && m.length) errBadges = m.slice(0,2).map(x => `<span class="badge badge-danger" style="margin-left:6px;">⚠️ ${escapeHtml(String(x).slice(0,32))}</span>`).join('');
+            } catch {}
             return `<div onclick="inspectCallAuditTimeline('${escapeHtml(a.session_id)}')" style="padding:10px 12px; border-bottom:1px solid #e2e8f0; cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:10px; border-radius:8px;" onmouseover="this.style.background='#eef2ff'" onmouseout="this.style.background='transparent'">
               <div>
-                <strong style="color:#0f172a;">${escapeHtml(a.phone || 'SIP-Inbound')}</strong>
+                <strong style="color:#0f172a;">${callerTitle}</strong>${callsTag}${agentTag}
                 <span class="badge badge-green" style="margin-left:6px;">${a.turn_count || 0} turns</span>
                 <span style="color:#475569; font-size:12px; margin-left:8px;">${durSec}s &bull; ${escapeHtml(a.started_utc || '')}</span>
+                ${errBadges}
+                ${a.caller_notes ? `<div style="font-size:11.5px; color:#475569; margin-top:3px;">📝 ${escapeHtml(String(a.caller_notes).slice(0, 120))}</div>` : ''}
               </div>
               <button class="btn btn-sm btn-primary" type="button">Inspect Timeline</button>
             </div>`;
           }).join('')
-        : '<div style="color:var(--text-muted);">No call audit sessions with transcripts logged yet.</div>';
+        : '<div style="color:var(--text-muted);">No call audit sessions with transcripts logged yet.</div>');
     }
     const clipsEl = document.getElementById('gcm-ai-clips-list');
     if (clipsEl) {
@@ -4420,6 +4474,44 @@ async function inspectCallAuditTimeline(sessionId) {
     const audioHtml = hasAudio
       ? `<div style="margin-bottom:12px;"><audio controls style="width:100%;" src="/api/admin/gcm-ai/call-audits/${encodeURIComponent(sessionId)}/audio"></audio></div>`
       : '';
+    const diag = d.audioDiagnostics;
+    let diagHtml = '';
+    if (diag) {
+      const fmtDur = (sec) => {
+        const s = Math.round(sec || 0);
+        return `${Math.floor(s / 60)}m ${s % 60}s (${sec}s)`;
+      };
+      const issuesHtml = (diag.detected_issues || []).length
+        ? diag.detected_issues.map((iss) => `<span class="badge badge-danger" style="margin-right:6px; margin-bottom:4px; display:inline-block;">${escapeHtml(iss)}</span>`).join('')
+        : `<span class="badge badge-success">✅ No Major Silence/Loop Errors</span>`;
+      const gapRows = (diag.gaps || []).slice(0, 20).map((g) => {
+        const sevColor = g.duration_s >= 5 ? '#ef4444' : g.duration_s >= 3.5 ? '#f59e0b' : '#64748b';
+        return `<tr>
+          <td style="padding:4px 8px; font-family:monospace;">${g.start_s}s → ${g.end_s}s</td>
+          <td style="padding:4px 8px; font-weight:700; color:${sevColor};">${g.duration_s}s</td>
+          <td style="padding:4px 8px; font-size:12px;">${escapeHtml(g.reason)}</td>
+          <td style="padding:4px 8px; font-size:12px; color:#475569;">${escapeHtml(g.nearest_turn)}</td>
+        </tr>`;
+      }).join('');
+      diagHtml = `<div style="margin-bottom:14px; padding:12px; border-radius:10px; background:#fff7ed; border:1px solid #fed7aa;">
+        <div style="font-weight:700; color:#9a3412; margin-bottom:6px;">📊 Auto Audio Gap & Error Audit</div>
+        <div style="display:flex; flex-wrap:wrap; gap:12px; font-size:13px; margin-bottom:8px; color:#1e293b;">
+          <span>⏱️ <strong>Total:</strong> ${fmtDur(diag.duration_s)}</span>
+          <span>🗣️ <strong>Speech:</strong> ${diag.speech_s}s (${diag.speech_pct}%)</span>
+          <span>🤫 <strong>Silence:</strong> ${diag.silence_s}s (${diag.silence_pct}%)</span>
+          <span>📉 <strong>Gaps ≥1.5s:</strong> ${diag.gaps_count} (Avg ${diag.avg_gap_s}s / Max ${diag.max_gap_s}s)</span>
+        </div>
+        <div style="margin-bottom:8px;">${issuesHtml}</div>
+        ${gapRows ? `<details ${diag.long_gaps_count > 0 ? 'open' : ''}><summary style="cursor:pointer; font-size:12px; font-weight:600; color:#9a3412;">View Top Silence Gaps & Root Causes (${diag.gaps.length})</summary>
+          <div style="max-height:220px; overflow:auto; margin-top:6px; background:#ffffff; border-radius:6px; border:1px solid #fed7aa;">
+            <table style="width:100%; border-collapse:collapse; font-size:12px;">
+              <thead><tr style="background:#ffedd5; text-align:left;"><th style="padding:4px 8px;">Time</th><th style="padding:4px 8px;">Gap</th><th style="padding:4px 8px;">Root Cause</th><th style="padding:4px 8px;">Context Turn</th></tr></thead>
+              <tbody>${gapRows}</tbody>
+            </table>
+          </div>
+        </details>` : ''}
+      </div>`;
+    }
     const fmt = (ms) => {
       const s = Math.max(0, Math.round((ms || 0) / 1000));
       return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
@@ -4439,7 +4531,7 @@ async function inspectCallAuditTimeline(sessionId) {
         <div style="margin-top:2px; color:#0f172a;">${escapeHtml(t.transcript)}</div>
       </div>`;
     }).join('');
-    box.innerHTML = `${audioHtml}<div>${rowsHtml || 'No turns recorded.'}</div>`;
+    box.innerHTML = `${audioHtml}${diagHtml}<div>${rowsHtml || 'No turns recorded.'}</div>`;
   } catch (e) {
     box.innerHTML = `<div style="color:#ef4444;">${escapeHtml(e.message)}</div>`;
   }
@@ -4837,7 +4929,10 @@ async function loadAiDoubtsQueue() {
     list.innerHTML = pending.map((q) => `
       <div style="padding:14px; background:#ffffff; border:1px solid #e2e8f0; border-left:4px solid #f59e0b; border-radius:10px; display:grid; gap:10px; cursor:pointer;" onclick="if(event.target.tagName!=='BUTTON' && event.target.tagName!=='TEXTAREA' && event.target.tagName!=='I') goToTrainAgentWithDoubt('${escapeHtml(q.id)}')">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-          <span style="font-size:11.5px; font-weight:700; padding:2px 8px; border-radius:999px; background:#fef3c7; color:#92400e;">${escapeHtml(q.topic_title || 'General')}</span>
+          <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+            <span style="font-size:11.5px; font-weight:700; padding:2px 8px; border-radius:999px; background:#fef3c7; color:#92400e;">${escapeHtml(q.topic_title || 'General')}</span>
+            <span style="font-size:11px; font-weight:600; padding:2px 8px; border-radius:999px; background:#e0e7ff; color:#3730a3;">${q.source === 'autonomous_24_agent_scan' ? '🤝 24-Agent Knowledge & Call Scan' : (q.source === 'proactive_audit' ? '📞 From Call Recording Audit' : '📄 From Training Topic')}</span>
+          </div>
           <span style="font-size:11px; color:#64748b;">Tap to answer by Voice</span>
         </div>
         <div style="font-size:15px; font-weight:700; color:#0f172a;">${escapeHtml(q.question_te || '')}</div>
@@ -4938,7 +5033,10 @@ async function loadGcmDocsReference() {
           </div>
           <div style="color:#475569; margin:3px 0;">${escapeHtml(doc.customer_name || '')} &bull; ${escapeHtml(doc.subtype || 'normal')}</div>
           <div style="color:#64748b;">${(doc.items || []).map(i => `${escapeHtml(i.description)} (${i.qty} ${escapeHtml(i.unit)} @ ₹${i.rate})`).join(', ')}</div>
-          <div style="margin-top:4px;"><a href="${escapeHtml(doc.view_url)}" target="_blank" style="color:#2563eb; font-weight:600;">Open in gcm.enterprises &rarr;</a></div>
+          <div style="margin-top:6px; display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+            <a href="${escapeHtml(doc.view_url)}" target="_blank" style="color:#2563eb; font-weight:600;">Open in gcm.enterprises &rarr;</a>
+            <button type="button" class="btn btn-sm btn-green" onclick="shareExistingGcmDoc('${escapeHtml(doc.id)}', '${escapeHtml(doc.customer_phone || '')}')"><i class="fab fa-whatsapp"></i> Send Official PDF on WhatsApp</button>
+          </div>
         </div>
       `).join('');
     }
@@ -5224,3 +5322,793 @@ function goToTrainAgentWithDoubt(id) {
     body: JSON.stringify({ answer: 'Opened in Train AI Agents for voice coaching.' })
   }).then(() => { if (typeof loadAiDoubtsQueue === 'function') loadAiDoubtsQueue(); }).catch(() => {});
 }
+
+
+// ── Share Existing gcm.enterprises Doc as Official PDF on WhatsApp ──
+window.shareExistingGcmDoc = async function(docId, existingPhone) {
+  let phone = String(existingPhone || '').replace(/\D/g, '');
+  if (phone.length < 10) {
+    const entered = prompt('Enter Customer WhatsApp Number (10 digits) to send PDF:', '');
+    if (!entered) return;
+    phone = entered.replace(/\D/g, '');
+  }
+  const box = document.getElementById('est-result-box');
+  try {
+    const r = await fetch('/api/admin/gcm-ai/share-existing-doc', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ doc_id: docId, phone })
+    });
+    const d = await r.json();
+    if (!d.success) return alert(d.error || 'Failed to share PDF');
+    if (box) {
+      box.style.display = 'block';
+      box.innerHTML = `✅ <strong>Official PDF sent on WhatsApp!</strong> Doc: <code>${escapeHtml(d.doc_id)}</code> &bull; To: <strong>${escapeHtml(d.phone)}</strong>`;
+    } else {
+      alert(`Official PDF (${d.doc_id}) sent on WhatsApp to ${d.phone}!`);
+    }
+  } catch (e) {
+    alert('Error sharing PDF: ' + (e.message || e));
+  }
+};
+
+// ── Dedicated Left-Sidebar Call Recordings & Error Highlights Page ──
+window.loadDedicatedCallRecordingsPage = async function() {
+  const listEl = document.getElementById('rec-page-list');
+  const statsEl = document.getElementById('rec-page-stats-bar');
+  const zeroToggle = document.getElementById('rec-show-zero-toggle');
+  const includeZero = Boolean(zeroToggle && zeroToggle.checked);
+  if (!listEl) return;
+  listEl.innerHTML = '<div style="color:#64748b; padding:12px;">Loading recordings &amp; error highlights...</div>';
+
+  try {
+    const [recResp, impResp] = await Promise.all([
+      fetch(`/api/admin/gcm-ai/call-recordings-detailed?include_zero=${includeZero ? '1' : '0'}`),
+      fetch('/api/admin/gcm-ai/autonomous-improvements')
+    ]);
+    const recData = await recResp.json();
+    const impData = await impResp.json();
+
+    const zeroSpan = document.getElementById('rec-zero-count');
+    if (zeroSpan) zeroSpan.textContent = String(recData.zero_pings_hidden || 0);
+
+    const st = impData?.stats || {};
+    const recs = recData?.recordings || [];
+    const issueCallsCount = recs.filter(r => (r.issues || []).length > 0).length;
+
+    const sbErrBadge = document.getElementById('sidebar-recordings-err-badge');
+    if (sbErrBadge) {
+      sbErrBadge.textContent = String(issueCallsCount);
+      sbErrBadge.style.display = issueCallsCount > 0 ? 'inline-block' : 'none';
+    }
+
+    if (statsEl) {
+      statsEl.innerHTML = `🎙️ <strong>Recordings Audited:</strong> ${st.audited_count || 0} / ${st.auditable_recordings || 0} (Pending: <strong>${st.pending_count || 0}</strong>) &bull; ⚠️ <strong>Calls with Errors/Gaps:</strong> <span style="color:#dc2626; font-weight:700;">${issueCallsCount}</span> &bull; 👻 <strong>0s Empty SIP Pings Hidden:</strong> ${recData.zero_pings_hidden || 0}`;
+    }
+
+    if (!recs.length) {
+      listEl.innerHTML = '<div style="color:#64748b; padding:12px;">No recorded calls found.</div>';
+      return;
+    }
+
+    listEl.innerHTML = recs.map((r) => {
+      const durSec = r.duration_ms ? Math.round(r.duration_ms / 1000) : 0;
+      const durFmt = `${Math.floor(durSec / 60)}m ${durSec % 60}s`;
+      const callerLabel = r.caller_name ? `${escapeHtml(r.caller_name)} • ${escapeHtml(r.phone || 'SIP')}` : escapeHtml(r.phone || 'SIP-Inbound');
+      const callsBadge = (r.caller_call_count || 0) > 1 ? `<span class="badge badge-blue">${r.caller_call_count} Calls</span>` : '';
+      const issues = r.issues || [];
+      const errBadges = issues.length
+        ? issues.map(iss => `<span class="badge badge-danger" style="font-size:11px;">${escapeHtml(iss)}</span>`).join(' ')
+        : `<span class="badge badge-green" style="font-size:11px;">✅ Smooth</span>`;
+      return `<div onclick="inspectDedicatedRecording('${escapeHtml(r.session_id)}')" style="padding:12px; background:#ffffff; border:1px solid ${issues.length ? '#fca5a5' : '#e2e8f0'}; border-left:4px solid ${issues.length ? '#ef4444' : '#10b981'}; border-radius:10px; cursor:pointer; display:grid; gap:6px;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='#ffffff'">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <strong style="color:#0f172a; font-size:13.5px;">${callerLabel}</strong>
+          <div style="display:flex; gap:4px; align-items:center;">${callsBadge}<span class="badge badge-amber">${escapeHtml(r.assigned_agent_name || 'Lalitha')}</span></div>
+        </div>
+        <div style="font-size:12px; color:#475569;">
+          ⏱️ <strong>${durFmt}</strong> &bull; 💬 <strong>${r.turn_count || 0} turns</strong> &bull; 📅 ${escapeHtml(r.started_utc || '')}
+        </div>
+        ${r.preview_topic ? `<div style="font-size:12px; color:#334155;">📝 ${escapeHtml(r.preview_topic)}</div>` : ''}
+        <div style="display:flex; gap:5px; flex-wrap:wrap;">${errBadges}</div>
+      </div>`;
+    }).join('');
+
+    // Auto-load first real call into inspector
+    if (recs[0]) inspectDedicatedRecording(recs[0].session_id);
+  } catch (e) {
+    listEl.innerHTML = `<div style="color:#ef4444; padding:12px;">Error loading recordings: ${escapeHtml(e.message || e)}</div>`;
+  }
+};
+
+window.inspectDedicatedRecording = async function(sessionId) {
+  const box = document.getElementById('rec-page-detail-box');
+  if (!box) return;
+  box.innerHTML = '<div style="color:#64748b;">Loading call audio, caller details &amp; error timeline...</div>';
+  try {
+    const r = await fetch(`/api/admin/gcm-ai/call-audits/${encodeURIComponent(sessionId)}`);
+    const d = await r.json();
+    if (!d.success) {
+      box.innerHTML = `<div style="color:#ef4444;">${escapeHtml(d.error || 'Failed to load')}</div>`;
+      return;
+    }
+    const sess = d.session || {};
+    const turns = d.turns || [];
+    const hasAudio = String(sess.source_audio_sha256 || '').endsWith('.wav');
+    const audioHtml = hasAudio
+      ? `<div style="margin-bottom:12px;"><audio controls style="width:100%;" src="/api/admin/gcm-ai/call-audits/${encodeURIComponent(sessionId)}/audio"></audio></div>`
+      : `<div style="margin-bottom:10px; font-size:12px; color:#94a3b8;">(No WAV file attached to this session)</div>`;
+
+    const diag = d.audioDiagnostics;
+    let diagHtml = '';
+    if (diag) {
+      const issuesHtml = (diag.detected_issues || []).length
+        ? diag.detected_issues.map(iss => `<span class="badge badge-danger" style="margin:2px;">${escapeHtml(iss)}</span>`).join(' ')
+        : `<span class="badge badge-green">✅ No Major Audio Silence/Loop Errors</span>`;
+      const gapRows = (diag.gaps || []).slice(0, 15).map(g => {
+        const sev = g.duration_s >= 5 ? '#ef4444' : '#f59e0b';
+        return `<tr><td style="padding:4px 6px; font-family:monospace;">${g.start_s}s → ${g.end_s}s</td><td style="padding:4px 6px; color:${sev}; font-weight:700;">${g.duration_s}s</td><td style="padding:4px 6px;">${escapeHtml(g.reason)}</td></tr>`;
+      }).join('');
+      diagHtml = `<div style="margin-bottom:12px; padding:10px; background:#fff7ed; border:1px solid #fed7aa; border-radius:8px;">
+        <div style="font-weight:700; color:#9a3412; font-size:13px; margin-bottom:6px;">📊 Audio Gap &amp; Interruption Analysis (${diag.duration_s}s total &bull; ${diag.silence_pct}% silence)</div>
+        <div style="margin-bottom:6px;">${issuesHtml}</div>
+        ${gapRows ? `<table style="width:100%; font-size:12px; border-collapse:collapse; background:#fff;"><thead><tr style="background:#ffedd5;"><th style="padding:4px 6px; text-align:left;">Time</th><th style="padding:4px 6px; text-align:left;">Gap</th><th style="padding:4px 6px; text-align:left;">Cause</th></tr></thead><tbody>${gapRows}</tbody></table>` : ''}
+      </div>`;
+    }
+
+    const fmt = (ms) => {
+      const sec = Math.max(0, Math.round((ms || 0) / 1000));
+      return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+    };
+    const turnsHtml = turns.length
+      ? turns.map((t, i) => {
+          const prev = i > 0 ? turns[i - 1] : null;
+          const gapS = prev ? Math.round(((t.start_ms || 0) - (prev.end_ms || prev.start_ms || 0)) / 1000) : 0;
+          const isDelay = gapS >= 5 && prev && prev.channel === 'customer' && t.channel === 'ai';
+          const isMissed = prev && prev.channel === 'customer' && t.channel === 'customer';
+          const flagHtml = (isDelay ? `<span class="badge badge-danger">⏸️ ${gapS}s AI Delay</span> ` : '')
+            + (isMissed ? `<span class="badge badge-amber">🔊 Noise/Interrupted</span> ` : '')
+            + (t.issue_span_flag && t.issue_span_flag !== 'none' ? `<span class="badge badge-danger">⚠️ ${escapeHtml(t.issue_span_flag)}</span>` : '');
+          const bg = t.channel === 'customer' ? '#eff6ff' : (isDelay ? '#fef2f2' : '#f8fafc');
+          return `<div style="padding:8px 10px; border-radius:8px; background:${bg}; border:1px solid #e2e8f0; margin-bottom:6px; font-size:12.5px;">
+            <div style="display:flex; justify-content:space-between; gap:8px; margin-bottom:3px;">
+              <strong>${t.channel === 'customer' ? '👤 Customer' : '🤖 AI Agent'}</strong>
+              <span style="color:#64748b; font-family:monospace;">${fmt(t.start_ms)} – ${fmt(t.end_ms)}</span>
+            </div>
+            ${flagHtml ? `<div style="margin-bottom:4px;">${flagHtml}</div>` : ''}
+            <div style="color:#0f172a;">${escapeHtml(t.transcript || '')}</div>
+          </div>`;
+        }).join('')
+      : '<div style="color:#64748b;">No speech turns recorded in this session.</div>';
+
+    box.innerHTML = `
+      <div style="padding:10px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:10px; font-size:12.5px;">
+        <strong>📞 Phone:</strong> ${escapeHtml(sess.phone || 'SIP-Inbound')} &bull; <strong>🤖 Agent:</strong> ${escapeHtml(sess.assigned_agent_name || 'Lalitha')} &bull; <strong>📅 Started:</strong> ${escapeHtml(sess.started_utc || '')}
+      </div>
+      ${audioHtml}
+      ${diagHtml}
+      <div style="max-height:48vh; overflow-y:auto;">${turnsHtml}</div>
+    `;
+  } catch (e) {
+    box.innerHTML = `<div style="color:#ef4444;">Error loading timeline: ${escapeHtml(e.message || e)}</div>`;
+  }
+};
+
+
+// ── Global Topbar Notification Bell Refresh & Modal ──
+window.refreshGlobalNotifBell = async function() {
+  try {
+    const r = await fetch('/api/admin/gcm-ai/notifications');
+    const d = await r.json();
+    const n = Number(d?.unread_count ?? (d?.notifications || []).filter(x => x.state === 'unread' || x.state === 'reopened').length);
+    const el = document.getElementById('global-notif-count');
+    if (el) el.textContent = String(n);
+  } catch {}
+};
+setTimeout(() => { if (typeof refreshGlobalNotifBell === 'function') refreshGlobalNotifBell(); }, 1500);
+
+window.openGlobalNotificationModal = async function() {
+  let modal = document.getElementById('global-notif-modal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'global-notif-modal';
+    modal.style.cssText = 'position:fixed; inset:0; background:rgba(15,23,42,0.55); z-index:9999; display:flex; justify-content:flex-end;';
+    modal.onclick = (e) => { if (e.target === modal) modal.style.display = 'none'; };
+    document.body.appendChild(modal);
+  }
+  modal.style.display = 'flex';
+  modal.innerHTML = `<div style="width:min(460px, 95vw); height:100%; background:#ffffff; padding:18px; overflow-y:auto; box-shadow:-8px 0 30px rgba(0,0,0,0.18);">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <h3 style="margin:0; font-size:17px;">🔔 Notification Center</h3>
+      <button class="btn btn-sm btn-outline" onclick="document.getElementById('global-notif-modal').style.display='none'">Close</button>
+    </div>
+    <div id="global-notif-list">Loading live notifications...</div>
+  </div>`;
+  try {
+    const r = await fetch('/api/admin/gcm-ai/autonomous-improvements');
+    const d = await r.json();
+    const items = d?.notifications || [];
+    const el = document.getElementById('global-notif-count');
+    if (el) el.textContent = String(items.length);
+    const listEl = document.getElementById('global-notif-list');
+    if (!items.length) {
+      listEl.innerHTML = '<div style="padding:14px; background:#f8fafc; border-radius:8px; color:#475569;">No active alerts right now.</div>';
+      return;
+    }
+    listEl.innerHTML = items.map(n => `<div style="padding:12px; border:1px solid #e2e8f0; border-left:4px solid ${n.type==='doubt'?'#f59e0b':(n.type==='resource'?'#ef4444':'#6366f1')}; border-radius:8px; margin-bottom:10px;">
+      <div style="font-weight:700; font-size:13px; color:#0f172a;">${escapeHtml(n.title || n.type)}</div>
+      <div style="font-size:12.5px; color:#334155; margin-top:4px;">${escapeHtml(n.body || '')}</div>
+      <div style="margin-top:8px; display:flex; gap:8px;">
+        ${n.type==='doubt' ? `<button class="btn btn-sm btn-primary" onclick="document.getElementById('global-notif-modal').style.display='none'; document.getElementById('sidebar-doubts-nav')?.click();">Answer Doubt</button>` : ''}
+        <button class="btn btn-sm btn-outline" onclick="document.getElementById('global-notif-modal').style.display='none'; document.getElementById('sidebar-recordings-nav')?.click();">Open Recordings</button>
+      </div>
+    </div>`).join('');
+  } catch (e) {
+    document.getElementById('global-notif-list').innerHTML = `<div style="color:#ef4444;">Failed: ${escapeHtml(e.message || e)}</div>`;
+  }
+};
+
+// ── System Health Page ──
+window.loadSystemHealthPage = async function() {
+  const el = document.getElementById('sys-health-body');
+  if (!el) return;
+  el.innerHTML = 'Loading real runtime diagnostics...';
+  try {
+    const r = await fetch('/api/admin/gcm-ai/system-health');
+    const d = await r.json();
+    if (!d.success) throw new Error(d.error || 'Failed');
+    const v = d.vps || {};
+    const c = d.checks || {};
+    const w = d.worker || {};
+    const hb = w.last_heartbeat;
+    const badge = (ok, yes='OPERATIONAL', no='MISSING / DOWN') => `<span class="badge badge-${ok?'green':'danger'}">${ok?yes:no}</span>`;
+    el.innerHTML = `
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
+        <div class="studio-panel-card"><strong>🖥️ VPS Compute</strong><div style="margin-top:6px; font-size:13px;">CPUs: <strong>${v.cpus}</strong> &bull; Load(1m): <strong>${v.load_1m}</strong><br>RAM Free: <strong>${v.free_mem_mb} MB</strong> / ${v.total_mem_mb} MB</div></div>
+        <div class="studio-panel-card"><strong>💾 Disk Storage</strong><div style="margin-top:6px; font-size:13px;">Available: <strong>${v.disk?.avail}</strong> / ${v.disk?.total} (${v.disk?.use_pct} used)</div></div>
+        <div class="studio-panel-card"><strong>⚙️ Background Worker</strong><div style="margin-top:6px; font-size:13px;">${escapeHtml(w.name)}<br>Last Heartbeat: <strong>${hb ? escapeHtml(hb.at) : 'Awaiting next 15m cycle'}</strong></div></div>
+        <div class="studio-panel-card"><strong>🎙️ Audit Queue</strong><div style="margin-top:6px; font-size:13px;">Audited: <strong>${w.recordings_audited}</strong> &bull; Pending: <strong>${w.recordings_pending}</strong><br>Pending Doubts: <strong>${w.pending_doubts}</strong></div></div>
+      </div>
+      <div class="studio-panel-card">
+        <h4 style="margin:0 0 10px;">Live Component Verification (Checked ${escapeHtml(d.checked_at)})</h4>
+        <div style="display:grid; gap:8px; font-size:13px;">
+          <div>SQLite Database (${c.lessons_count} lessons): ${badge(c.sqlite_db === 'OPERATIONAL')}</div>
+          <div>Gemini AI Key Configured: ${badge(c.gemini_api_key_configured, 'CONFIGURED', 'MISSING')}</div>
+          <div>FFprobe Audio Inspector: ${badge(c.ffprobe_installed, 'INSTALLED', 'MISSING')}</div>
+          <div>gcm.enterprises Billing Bridge: ${badge(c.gcm_enterprises_bridge, 'CONFIGURED', 'MISSING')}</div>
+          <div>WhatsApp Cloud Token: ${badge(c.whatsapp_configured, 'CONFIGURED', 'MISSING')}</div>
+        </div>
+      </div>`;
+  } catch (e) {
+    el.innerHTML = `<div style="color:#ef4444;">Health check failed: ${escapeHtml(e.message || e)}</div>`;
+  }
+};
+
+// ── Implementation & Verification Status Page ──
+window._implReqsCache = [];
+window.loadImplementationStatusPage = async function(filterStatus = 'ALL') {
+  const sumEl = document.getElementById('impl-status-summary');
+  const filEl = document.getElementById('impl-status-filters');
+  const tblEl = document.getElementById('impl-status-table');
+  if (!tblEl) return;
+  try {
+    if (!window._implReqsCache.length || filterStatus === 'ALL') {
+      const r = await fetch('/api/admin/gcm-ai/implementation-status');
+      const d = await r.json();
+      if (!d.success) throw new Error(d.error || 'Failed');
+      window._implReqsCache = d.requirements || [];
+      window._implCountsCache = d.counts || {};
+      window._implTotalCache = d.total || 0;
+    }
+    const c = window._implCountsCache || {};
+    if (sumEl) {
+      sumEl.innerHTML = `<div style="display:flex; gap:10px; flex-wrap:wrap; font-size:13px; background:#f8fafc; padding:12px; border-radius:10px; border:1px solid #e2e8f0;">
+        <span>Total Tracked: <strong>${window._implTotalCache}</strong></span>
+        ${Object.entries(c).map(([k, v]) => `<span><strong>${escapeHtml(k)}:</strong> ${v}</span>`).join(' &bull; ')}
+      </div>`;
+    }
+    const statuses = ['ALL', 'VERIFIED IN PRODUCTION', 'PARTIALLY IMPLEMENTED', 'IMPLEMENTED BUT NOT TESTED', 'IN PROGRESS', 'NOT IMPLEMENTED', 'BLOCKED'];
+    if (filEl) {
+      filEl.innerHTML = statuses.map(st => `<button type="button" class="btn btn-sm ${filterStatus===st?'btn-primary':'btn-outline'}" onclick="loadImplementationStatusPage('${st}')">${st}</button>`).join('');
+    }
+    const rows = filterStatus === 'ALL' ? window._implReqsCache : window._implReqsCache.filter(x => x.current_status === filterStatus);
+    tblEl.innerHTML = `<table style="width:100%; border-collapse:collapse; font-size:12.5px;">
+      <thead><tr style="background:#f1f5f9; text-align:left;"><th style="padding:8px;">ID</th><th style="padding:8px;">Requirement</th><th style="padding:8px;">Status</th><th style="padding:8px;">Evidence</th></tr></thead>
+      <tbody>${rows.map(x => `<tr style="border-top:1px solid #e2e8f0;">
+        <td style="padding:8px; font-weight:700; white-space:nowrap;">${escapeHtml(x.id)}</td>
+        <td style="padding:8px;">${escapeHtml(x.description)}</td>
+        <td style="padding:8px; white-space:nowrap;"><span class="badge badge-${x.current_status==='VERIFIED IN PRODUCTION'?'green':(x.current_status==='BLOCKED'?'danger':'amber')}">${escapeHtml(x.current_status)}</span></td>
+        <td style="padding:8px; color:#475569;">${escapeHtml(x.evidence)}</td>
+      </tr>`).join('')}</tbody>
+    </table>`;
+  } catch (e) {
+    tblEl.innerHTML = `<div style="padding:12px; color:#ef4444;">Failed: ${escapeHtml(e.message || e)}</div>`;
+  }
+};
+
+window.exportImplStatus = function(mode) {
+  const rows = window._implReqsCache || [];
+  if (mode === 'pending') {
+    const txt = rows.filter(r => r.current_status !== 'VERIFIED IN PRODUCTION').map(r => `${r.id} [${r.current_status}]: ${r.description}`).join('\n');
+    navigator.clipboard?.writeText(txt);
+    return alert('Copied pending requirements to clipboard!');
+  }
+  const content = mode === 'json'
+    ? JSON.stringify(rows, null, 2)
+    : ['ID,Parent,Status,Description,Evidence', ...rows.map(r => [r.id, r.parent, r.current_status, r.description, r.evidence].map(v => `"${String(v||'').replace(/"/g,'""')}"`).join(','))].join('\n');
+  const blob = new Blob([content], { type: mode === 'json' ? 'application/json' : 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `chatgcm_status.${mode}`;
+  a.click();
+};
+
+
+// ── Audio Seek Helpers (-5s, +5s, Speed, Jump to Issue -5s) ──
+window.seekRecAudio = function(deltaSec) {
+  const a = document.getElementById('rec-detail-audio');
+  if (!a) return;
+  a.currentTime = Math.max(0, (a.currentTime || 0) + deltaSec);
+  a.play?.().catch(()=>{});
+};
+window.jumpToRecIssue = function(startSec) {
+  const a = document.getElementById('rec-detail-audio');
+  if (!a) return;
+  a.currentTime = Math.max(0, Number(startSec || 0) - 5);
+  a.play?.().catch(()=>{});
+};
+window.setRecSpeed = function(rate) {
+  const a = document.getElementById('rec-detail-audio');
+  if (a) a.playbackRate = Number(rate || 1);
+};
+
+// Override inspectDedicatedRecording with -5s/+5s/Speed, Clickable Issue Seek, & Customer Journey Timeline
+window.inspectDedicatedRecording = async function(sessionId) {
+  const box = document.getElementById('rec-page-detail-box');
+  if (!box) return;
+  box.innerHTML = '<div style="color:#64748b;">Loading call audio, caller journey &amp; error timeline...</div>';
+  try {
+    const r = await fetch(`/api/admin/gcm-ai/call-audits/${encodeURIComponent(sessionId)}`);
+    const d = await r.json();
+    if (!d.success) {
+      box.innerHTML = `<div style="color:#ef4444;">${escapeHtml(d.error || 'Failed to load')}</div>`;
+      return;
+    }
+    const sess = d.session || {};
+    const turns = d.turns || [];
+    const hasAudio = String(sess.source_audio_sha256 || '').endsWith('.wav');
+    const audioHtml = hasAudio
+      ? `<div style="margin-bottom:10px;">
+          <audio id="rec-detail-audio" controls style="width:100%;" src="/api/admin/gcm-ai/call-audits/${encodeURIComponent(sessionId)}/audio"></audio>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;">
+            <button type="button" class="btn btn-xs btn-outline" onclick="seekRecAudio(-5)">⏪ -5s</button>
+            <button type="button" class="btn btn-xs btn-outline" onclick="seekRecAudio(5)">⏩ +5s</button>
+            <button type="button" class="btn btn-xs btn-outline" onclick="setRecSpeed(1)">1x</button>
+            <button type="button" class="btn btn-xs btn-outline" onclick="setRecSpeed(1.25)">1.25x</button>
+            <button type="button" class="btn btn-xs btn-outline" onclick="setRecSpeed(1.5)">1.5x</button>
+          </div>
+        </div>`
+      : `<div style="margin-bottom:10px; font-size:12px; color:#94a3b8;">(Streaming-only / No WAV file on disk for this session)</div>`;
+
+    const diag = d.audioDiagnostics;
+    let diagHtml = '';
+    if (diag) {
+      const issuesHtml = (diag.detected_issues || []).length
+        ? diag.detected_issues.map(iss => `<span class="badge badge-danger" style="margin:2px;">${escapeHtml(iss)}</span>`).join(' ')
+        : `<span class="badge badge-green">✅ Reviewed Audio Metrics Ready</span>`;
+      const gapRows = (diag.gaps || []).slice(0, 15).map(g => {
+        const sev = g.duration_s >= 5 ? '#ef4444' : '#f59e0b';
+        return `<tr style="cursor:pointer;" onclick="jumpToRecIssue(${g.start_s})" title="Click to play 5s before this gap">
+          <td style="padding:4px 6px; font-family:monospace; color:#2563eb; text-decoration:underline;">▶ ${g.start_s}s → ${g.end_s}s</td>
+          <td style="padding:4px 6px; color:${sev}; font-weight:700;">${g.duration_s}s</td>
+          <td style="padding:4px 6px;">${escapeHtml(g.reason)}</td>
+        </tr>`;
+      }).join('');
+      diagHtml = `<div style="margin-bottom:12px; padding:10px; background:#fff7ed; border:1px solid #fed7aa; border-radius:8px;">
+        <div style="font-weight:700; color:#9a3412; font-size:13px; margin-bottom:6px;">📊 Measurable Quality Report (${diag.duration_s}s &bull; Speech ${diag.speech_pct}% &bull; Silence ${diag.silence_pct}% &bull; Max Gap ${diag.max_gap_s}s)</div>
+        <div style="margin-bottom:6px;">${issuesHtml}</div>
+        ${gapRows ? `<table style="width:100%; font-size:12px; border-collapse:collapse; background:#fff;"><thead><tr style="background:#ffedd5;"><th style="padding:4px 6px; text-align:left;">Click to Seek (-5s)</th><th style="padding:4px 6px; text-align:left;">Gap</th><th style="padding:4px 6px; text-align:left;">Cause</th></tr></thead><tbody>${gapRows}</tbody></table>` : ''}
+      </div>`;
+    }
+
+    const fmt = (ms) => {
+      const sec = Math.max(0, Math.round((ms || 0) / 1000));
+      return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+    };
+    const turnsHtml = turns.length
+      ? turns.map((t, i) => {
+          const prev = i > 0 ? turns[i - 1] : null;
+          const gapS = prev ? Math.round(((t.start_ms || 0) - (prev.end_ms || prev.start_ms || 0)) / 1000) : 0;
+          const isDelay = gapS >= 5 && prev && prev.channel === 'customer' && t.channel === 'ai';
+          const isMissed = prev && prev.channel === 'customer' && t.channel === 'customer';
+          const flagHtml = (isDelay ? `<span class="badge badge-danger">⏸️ ${gapS}s AI Delay</span> ` : '')
+            + (isMissed ? `<span class="badge badge-amber">🔊 Noise/Interrupted</span> ` : '')
+            + (t.issue_span_flag && t.issue_span_flag !== 'none' ? `<span class="badge badge-danger">⚠️ ${escapeHtml(t.issue_span_flag)}</span>` : '');
+          const bg = t.channel === 'customer' ? '#eff6ff' : (isDelay ? '#fef2f2' : '#f8fafc');
+          const startSec = Math.round((t.start_ms || 0) / 1000);
+          return `<div onclick="jumpToRecIssue(${startSec})" style="cursor:pointer; padding:8px 10px; border-radius:8px; background:${bg}; border:1px solid #e2e8f0; margin-bottom:6px; font-size:12.5px;">
+            <div style="display:flex; justify-content:space-between; gap:8px; margin-bottom:3px;">
+              <strong>${t.channel === 'customer' ? '👤 Customer' : '🤖 AI Agent'}</strong>
+              <span style="color:#2563eb; font-family:monospace;">▶ ${fmt(t.start_ms)} – ${fmt(t.end_ms)}</span>
+            </div>
+            ${flagHtml ? `<div style="margin-bottom:4px;">${flagHtml}</div>` : ''}
+            <div style="color:#0f172a;">${escapeHtml(t.transcript || '')}</div>
+          </div>`;
+        }).join('')
+      : '<div style="color:#64748b;">No speech turns recorded in this session.</div>';
+
+    box.innerHTML = `
+      <div style="padding:10px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:10px; font-size:12.5px;">
+        <strong>📞 Phone:</strong> ${escapeHtml(sess.phone || 'SIP-Inbound')} &bull; <strong>🤖 Agent:</strong> ${escapeHtml(sess.assigned_agent_name || 'Lalitha')} &bull; <strong>📅 Started:</strong> ${escapeHtml(sess.started_utc || '')}
+      </div>
+      ${audioHtml}
+      ${diagHtml}
+      <div id="rec-journey-box" style="margin-bottom:10px; font-size:12px; color:#475569;"></div>
+      <div style="max-height:44vh; overflow-y:auto;">${turnsHtml}</div>
+    `;
+
+    // Fetch Customer Journey Timeline
+    const phoneDigits = String(sess.phone || '').replace(/\D/g, '');
+    if (phoneDigits.length >= 10) {
+      fetch(`/api/admin/gcm-ai/customer-journey/${encodeURIComponent(phoneDigits)}`)
+        .then(jr => jr.json())
+        .then(jd => {
+          const jb = document.getElementById('rec-journey-box');
+          if (!jb || !jd.success) return;
+          jb.innerHTML = `<div style="padding:8px 10px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px;">
+            <strong>🧭 Customer Journey (${escapeHtml(jd.phone_normalized)}):</strong>
+            Leads: <strong>${(jd.leads||[]).length}</strong> &bull;
+            Calls: <strong>${(jd.calls||[]).length}</strong> &bull;
+            WhatsApp: <strong>${(jd.whatsapp_conversations||[]).length}</strong> &bull;
+            Quotations: <strong>${(jd.quotations||[]).length}</strong>
+          </div>`;
+        }).catch(()=>{});
+    }
+  } catch (e) {
+    box.innerHTML = `<div style="color:#ef4444;">Error loading timeline: ${escapeHtml(e.message || e)}</div>`;
+  }
+};
+
+// ── Agents & Collaboration Page ──
+window.loadAgentsCollabPage = async function() {
+  const el = document.getElementById('agents-collab-body');
+  if (!el) return;
+  el.innerHTML = 'Loading 24-agent registry &amp; collaboration records...';
+  try {
+    const [regR, colR] = await Promise.all([
+      fetch('/api/admin/gcm-ai/agents-registry'),
+      fetch('/api/admin/gcm-ai/collaboration-activity')
+    ]);
+    const reg = await regR.json();
+    const col = await colR.json();
+    const regional = reg.regional_agents || [];
+    const roles = reg.logical_review_roles || [];
+    const reviews = col.reviews || [];
+    el.innerHTML = `
+      <div class="studio-panel-card">
+        <h4 style="margin:0 0 8px;">Regional Voice Agents (${regional.length} Configured)</h4>
+        <div style="overflow-x:auto;"><table style="width:100%; border-collapse:collapse; font-size:12.5px;">
+          <thead><tr style="background:#f1f5f9; text-align:left;"><th style="padding:6px;">Name</th><th style="padding:6px;">Language</th><th style="padding:6px;">Voice</th><th style="padding:6px;">Reviewed</th><th style="padding:6px;">Status</th></tr></thead>
+          <tbody>${regional.map(a => `<tr style="border-top:1px solid #e2e8f0;"><td style="padding:6px; font-weight:600;">${escapeHtml(a.name)}</td><td style="padding:6px;">${escapeHtml(a.language || '')}</td><td style="padding:6px;">${escapeHtml(a.voice_name || '')}</td><td style="padding:6px;">${a.recordings_reviewed || 0}</td><td style="padding:6px;"><span class="badge badge-${a.active_status==='ACTIVE'?'green':'amber'}">${escapeHtml(a.active_status)}</span></td></tr>`).join('')}</tbody>
+        </table></div>
+      </div>
+      <div class="studio-panel-card">
+        <h4 style="margin:0 0 8px;">14 Specialized Logical Review Roles</h4>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">${roles.map(r => `<span class="badge badge-blue">${escapeHtml(r.name)}</span>`).join('')}</div>
+      </div>
+      <div class="studio-panel-card">
+        <h4 style="margin:0 0 8px;">Structured Post-Call Collaboration Records (${reviews.length})</h4>
+        <div style="display:grid; gap:8px;">${reviews.map(rv => `<div style="padding:10px; border:1px solid #e2e8f0; border-radius:8px; font-size:12.5px;">
+          <strong>${escapeHtml(rv.id)}</strong> &bull; Session: <code>${escapeHtml(rv.session_id)}</code> &bull; Agent: <strong>${escapeHtml(rv.call_agent_name || 'Lalitha')}</strong> &bull; <span class="badge badge-green">${escapeHtml(rv.status)}</span>
+          ${rv.peer_discussion ? `<div style="margin-top:4px; color:#334155; white-space:pre-line;">${escapeHtml(rv.peer_discussion)}</div>` : ''}
+          ${rv.self_learned_rule ? `<div style="margin-top:4px; color:#15803d;"><strong>Rule:</strong> ${escapeHtml(rv.self_learned_rule)}</div>` : ''}
+        </div>`).join('') || 'No collaboration reviews yet.'}</div>
+      </div>`;
+  } catch (e) {
+    el.innerHTML = `<div style="color:#ef4444;">Failed: ${escapeHtml(e.message || e)}</div>`;
+  }
+};
+
+// ── 50-Area Knowledge Coverage Page ──
+window.loadKnowledgeCoveragePage = async function() {
+  const el = document.getElementById('knowledge-coverage-body');
+  if (!el) return;
+  el.innerHTML = 'Evaluating 50 business knowledge areas...';
+  try {
+    const r = await fetch('/api/admin/gcm-ai/knowledge-coverage');
+    const d = await r.json();
+    const m = d.matrix || [];
+    el.innerHTML = `
+      <div style="padding:12px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; font-size:13px;">
+        <strong>Formula:</strong> <code>${escapeHtml(d.formula)}</code><br>
+        Total Areas: <strong>${d.total_areas}</strong> &bull; Covered (&ge;75%): <strong style="color:#15803d;">${d.covered}</strong> &bull; Partial: <strong style="color:#b45309;">${d.partial}</strong> &bull; Missing: <strong style="color:#dc2626;">${d.missing}</strong>
+      </div>
+      <div class="studio-panel-card" style="overflow-x:auto;">
+        <table style="width:100%; border-collapse:collapse; font-size:12.5px;">
+          <thead><tr style="background:#f1f5f9; text-align:left;"><th style="padding:6px;">Business Area</th><th style="padding:6px;">Lessons</th><th style="padding:6px;">Rates</th><th style="padding:6px;">Open Doubts</th><th style="padding:6px;">Coverage</th><th style="padding:6px;">Status</th></tr></thead>
+          <tbody>${m.map(x => `<tr style="border-top:1px solid #e2e8f0;"><td style="padding:6px; font-weight:600;">${escapeHtml(x.area)}</td><td style="padding:6px;">${x.approved_lessons}</td><td style="padding:6px;">${x.pricing_rules}</td><td style="padding:6px;">${x.open_doubts}</td><td style="padding:6px;"><strong>${x.coverage_pct}%</strong></td><td style="padding:6px;"><span class="badge badge-${x.status==='COVERED'?'green':(x.status==='PARTIAL'?'amber':'danger')}">${x.status}</span></td></tr>`).join('')}</tbody>
+        </table>
+      </div>`;
+  } catch (e) {
+    el.innerHTML = `<div style="color:#ef4444;">Failed: ${escapeHtml(e.message || e)}</div>`;
+  }
+};
+
+
+// ── Phase 3: 17-Filter Call Recordings + Recording Diagnostics ──
+window._activeRecFilter = 'real';
+window.loadDedicatedCallRecordingsPage = async function(filterArg) {
+  if (filterArg) window._activeRecFilter = filterArg;
+  const f = window._activeRecFilter || 'real';
+  const listEl = document.getElementById('rec-page-list');
+  const statsEl = document.getElementById('rec-page-stats-bar');
+  const filEl = document.getElementById('rec-17-filters');
+  if (!listEl) return;
+  listEl.innerHTML = '<div style="color:#64748b; padding:12px;">Loading recordings...</div>';
+  try {
+    const [recR, diagR, impR] = await Promise.all([
+      fetch(`/api/admin/gcm-ai/call-recordings-detailed?filter=${encodeURIComponent(f)}`),
+      fetch('/api/admin/gcm-ai/recording-diagnostics'),
+      fetch('/api/admin/gcm-ai/autonomous-improvements')
+    ]);
+    const recD = await recR.json();
+    const diagD = await diagR.json();
+    const impD = await impR.json();
+    const fc = recD.filter_counts || {};
+    if (filEl) {
+      const labels = [
+        ['real','Real Calls'],['all','All'],['incoming','Incoming'],['outgoing','Outgoing'],
+        ['ai_handled','AI Handled'],['human_handled','Human'],['transferred','Transferred'],
+        ['conference','Conference'],['missed','Missed'],['failed','Failed'],
+        ['incomplete','Incomplete/No WAV'],['pending_review','Pending Review'],['reviewed','Reviewed'],
+        ['with_issues','With Issues'],['owner_attention','Owner Attention'],['repeat_callers','Repeat Callers'],
+        ['test_calls','Test Calls'],['archived','Archived']
+      ];
+      filEl.innerHTML = labels.map(([k, lbl]) => `<button type="button" class="btn btn-xs ${f===k?'btn-primary':'btn-outline'}" onclick="loadDedicatedCallRecordingsPage('${k}')">${lbl} (${fc[k] ?? '—'})</button>`).join('');
+    }
+    const c = diagD.categories || {};
+    const st = impD.stats || {};
+    if (statsEl) {
+      statsEl.innerHTML = `🎙️ <strong>Audited:</strong> ${st.audited_count||0}/${st.auditable_recordings||0} (Pending: ${st.pending_count||0}) &bull; 📀 <strong>WAVs on Disk:</strong> ${diagD.total_wav_files_on_disk||0} (Unmatched: ${diagD.orphaned_wavs_on_disk||0}) &bull; ✅ Valid WAV+Turns: <strong>${c.valid_wav_with_turns||0}</strong> &bull; 🌐 Streaming-Only: <strong>${c.streaming_only_with_turns||0}</strong> &bull; 👻 &lt;4s Pings: <strong>${c.empty_ping_wav_under_4s||0}</strong>`;
+    }
+    const recs = recD.recordings || [];
+    if (!recs.length) {
+      listEl.innerHTML = '<div style="color:#64748b; padding:12px;">No recordings match this filter.</div>';
+      return;
+    }
+    listEl.innerHTML = recs.map((r) => {
+      const durSec = r.duration_ms ? Math.round(r.duration_ms / 1000) : 0;
+      const durFmt = `${Math.floor(durSec / 60)}m ${durSec % 60}s`;
+      const callerLabel = r.caller_name ? `${escapeHtml(r.caller_name)} • ${escapeHtml(r.phone || 'SIP')}` : escapeHtml(r.phone || 'SIP-Inbound');
+      const callsBadge = (r.caller_call_count || 0) > 1 ? `<span class="badge badge-blue">${r.caller_call_count} Calls</span>` : '';
+      const issues = r.issues || [];
+      const errBadges = issues.length ? issues.map(iss => `<span class="badge badge-danger" style="font-size:11px;">${escapeHtml(iss)}</span>`).join(' ') : `<span class="badge badge-amber" style="font-size:11px;">${r.audit_status ? 'Reviewed' : 'Pending Audit'}</span>`;
+      return `<div onclick="inspectDedicatedRecording('${escapeHtml(r.session_id)}')" style="padding:10px; background:#fff; border:1px solid ${issues.length?'#fca5a5':'#e2e8f0'}; border-left:4px solid ${issues.length?'#ef4444':'#6366f1'}; border-radius:8px; cursor:pointer; display:grid; gap:4px;">
+        <div style="display:flex; justify-content:space-between; gap:6px; flex-wrap:wrap;"><strong>${callerLabel}</strong><div>${callsBadge} <span class="badge badge-amber">${escapeHtml(r.assigned_agent_name||'Lalitha')}</span></div></div>
+        <div style="font-size:12px; color:#475569;">⏱️ ${durFmt} &bull; 💬 ${r.turn_count||0} turns &bull; ${r.has_wav?'🎵 WAV':'🌐 Stream-only'} &bull; ${escapeHtml(r.started_utc||'')}</div>
+        ${r.preview_topic ? `<div style="font-size:12px; color:#334155;">📝 ${escapeHtml(r.preview_topic)}</div>` : ''}
+        <div style="display:flex; gap:4px; flex-wrap:wrap;">${errBadges}</div>
+      </div>`;
+    }).join('');
+    if (recs[0]) inspectDedicatedRecording(recs[0].session_id);
+  } catch (e) {
+    listEl.innerHTML = `<div style="color:#ef4444; padding:12px;">Error: ${escapeHtml(e.message || e)}</div>`;
+  }
+};
+
+// ── Phase 3: Persistent Notification Actions (NOTIFY-004) ──
+window.openGlobalNotificationModal = async function() {
+  let modal = document.getElementById('global-notif-modal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'global-notif-modal';
+    modal.style.cssText = 'position:fixed; inset:0; background:rgba(15,23,42,0.55); z-index:9999; display:flex; justify-content:flex-end;';
+    modal.onclick = (e) => { if (e.target === modal) modal.style.display = 'none'; };
+    document.body.appendChild(modal);
+  }
+  modal.style.display = 'flex';
+  modal.innerHTML = `<div style="width:min(480px, 95vw); height:100%; background:#fff; padding:18px; overflow-y:auto;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;"><h3 style="margin:0;">🔔 Persistent Notification Center</h3><button class="btn btn-sm btn-outline" onclick="document.getElementById('global-notif-modal').style.display='none'">Close</button></div>
+    <div id="global-notif-list">Loading...</div>
+  </div>`;
+  const r = await fetch('/api/admin/gcm-ai/notifications');
+  const d = await r.json();
+  const items = d.notifications || [];
+  const el = document.getElementById('global-notif-count');
+  if (el) el.textContent = String(items.filter(i => i.state === 'unread' || i.state === 'reopened').length);
+  document.getElementById('global-notif-list').innerHTML = items.map(n => `<div style="padding:10px; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:8px; background:${n.state==='unread'?'#fffbeb':'#fff'};">
+    <div style="display:flex; justify-content:space-between;"><strong>${escapeHtml(n.title)}</strong><span class="badge badge-${n.state==='resolved'?'green':'amber'}">${escapeHtml(n.state)}</span></div>
+    <div style="font-size:12.5px; color:#334155; margin:4px 0;">${escapeHtml(n.body||'')}</div>
+    <div style="display:flex; gap:4px; flex-wrap:wrap; margin-top:6px;">
+      <button class="btn btn-xs btn-outline" onclick="notifAction('${escapeHtml(n.id)}','read')">Read</button>
+      <button class="btn btn-xs btn-outline" onclick="notifAction('${escapeHtml(n.id)}','snooze')">Snooze</button>
+      <button class="btn btn-xs btn-green" onclick="notifAction('${escapeHtml(n.id)}','resolve')">Resolve</button>
+      <button class="btn btn-xs btn-outline" onclick="notifAction('${escapeHtml(n.id)}','reopen')">Reopen</button>
+    </div>
+  </div>`).join('') || 'No notifications.';
+};
+window.notifAction = async function(id, action) {
+  await fetch(`/api/admin/gcm-ai/notifications/${encodeURIComponent(id)}/action`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ action }) });
+  openGlobalNotificationModal();
+};
+
+// ── Phase 3: Resource Requests, Sales Pipeline (19), Missed Opportunities ──
+window.loadResourceRequestsPage = async function() {
+  const el = document.getElementById('resource-requests-body');
+  if (!el) return;
+  const r = await fetch('/api/admin/gcm-ai/resource-requests');
+  const d = await r.json();
+  el.innerHTML = (d.requests || []).map(q => `<div class="studio-panel-card">
+    <div style="display:flex; justify-content:space-between; align-items:center;"><strong>${escapeHtml(q.title)}</strong><div><span class="badge badge-${q.status==='resolved'||'provided'===q.status?'green':'amber'}">${escapeHtml(q.status)}</span> <span class="badge badge-outline">${escapeHtml(q.approval_status||'pending_review')}</span></div></div>
+    <div style="font-size:12.5px; color:#475569; margin:4px 0;">Category: <b>${escapeHtml(q.category||'general')}</b> &bull; Priority: <b>${escapeHtml(q.priority||'high')}</b> &bull; Assigned: <b>${escapeHtml(q.assigned_to||'owner')}</b><br>Agent: ${escapeHtml(q.requesting_agent)} &bull; Call: <code>${escapeHtml(q.triggering_session_id)}</code><br>${escapeHtml(q.missing_info)}${q.owner_response?`<br><b>Response:</b> ${escapeHtml(q.owner_response)}`:``}${q.attachment_ref?` <a href="/api/admin/gcm-ai/resource-requests/attachments/${encodeURIComponent(q.attachment_ref)}" target="_blank">[View Attachment]</a>`:``}</div>
+    <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;">
+      <label class="btn btn-xs btn-outline" style="cursor:pointer;">Upload PDF/Img/Audio <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.csv,.txt,.docx,.webm,.wav,.mp3,.m4a,.ogg" style="display:none;" onchange="resReqUploadFile('${escapeHtml(q.id)}', this.files[0])"></label>
+      <button class="btn btn-xs btn-outline" onclick="resReqAction('${escapeHtml(q.id)}','provide_text')">Enter Text</button>
+      <button class="btn btn-xs btn-outline" onclick="resReqRecordVoice('${escapeHtml(q.id)}')">Record Voice (TE)</button>
+      <button class="btn btn-xs btn-green" onclick="resReqAction('${escapeHtml(q.id)}','mark_provided')">Mark Provided</button>
+      <button class="btn btn-xs btn-primary" onclick="resReqAction('${escapeHtml(q.id)}','approve_knowledge')">Approve Knowledge</button>
+      <button class="btn btn-xs btn-outline" onclick="resReqAction('${escapeHtml(q.id)}','clarify')">Clarify</button>
+      <button class="btn btn-xs btn-outline" onclick="resReqAction('${escapeHtml(q.id)}','assign')">Assign</button>
+      <button class="btn btn-xs btn-outline" onclick="resReqAction('${escapeHtml(q.id)}','reject')">Reject</button>
+      <button class="btn btn-xs btn-outline" onclick="resReqAction('${escapeHtml(q.id)}','reopen')">Reopen</button>
+    </div>
+  </div>`).join('') || 'No resource requests.';
+};
+window.resReqUploadFile = async function(id, file) {
+  if (!file) return;
+  const b64 = await new Promise((res, rej) => { const rd = new FileReader(); rd.onload = () => res(String(rd.result||'').split(',')[1]||''); rd.onerror = rej; rd.readAsDataURL(file); });
+  await fetch(`/api/admin/gcm-ai/resource-requests/${encodeURIComponent(id)}/upload`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ filename: file.name, content_base64: b64 }) });
+  loadResourceRequestsPage();
+};
+window.resReqRecordVoice = async function(id) {
+  if (!navigator.mediaDevices?.getUserMedia) return alert('Microphone not available');
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  const rec = new MediaRecorder(stream); const chunks = [];
+  rec.ondataavailable = e => chunks.push(e.data);
+  rec.onstop = async () => { stream.getTracks().forEach(t=>t.stop()); const blob = new Blob(chunks, { type:'audio/webm' }); await resReqUploadFile(id, new File([blob], `voice-${Date.now()}.webm`)); };
+  rec.start(); setTimeout(() => { if (rec.state !== 'inactive') rec.stop(); }, 5000);
+};
+window.resReqAction = async function(id, action) {
+  let owner_response = null, assigned_to = null, rejection_reason = null;
+  if (action === 'provide_text') owner_response = prompt('Enter resource explanation:');
+  else if (action === 'assign') assigned_to = prompt('Assign to:', 'owner');
+  else if (action === 'reject') rejection_reason = prompt('Rejection reason:');
+  await fetch(`/api/admin/gcm-ai/resource-requests/${encodeURIComponent(id)}/action`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ action, owner_response, assigned_to, rejection_reason }) });
+  loadResourceRequestsPage();
+};
+
+window.loadSalesPipelinePage = async function() {
+  const el = document.getElementById('sales-pipeline-body');
+  if (!el) return;
+  const r = await fetch('/api/admin/gcm-ai/sales-pipeline');
+  const d = await r.json();
+  el.innerHTML = `<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:8px;">` +
+    (d.stages || []).map(st => `<div class="studio-panel-card" style="padding:10px;"><div style="font-size:11.5px; color:#475569; text-transform:uppercase;">${escapeHtml(st.replace(/_/g,' '))}</div><div style="font-size:20px; font-weight:800; color:#0f172a;">${d.counts?.[st]||0}</div></div>`).join('') + `</div>`;
+};
+
+window.loadMissedOpportunitiesPage = async function() {
+  const el = document.getElementById('missed-opportunities-body');
+  if (!el) return;
+  const r = await fetch('/api/admin/gcm-ai/missed-opportunities');
+  const d = await r.json();
+  el.innerHTML = (d.missed_opportunities || []).map(m => `<div class="studio-panel-card">
+    <strong>📞 ${escapeHtml(m.phone || m.session_id)}</strong> &bull; Agent: ${escapeHtml(m.call_agent_name||'Lalitha')} &bull; ${escapeHtml(m.started_utc||'')}
+    <div style="font-size:12.5px; color:#dc2626; margin-top:4px;">Mistakes: ${escapeHtml(m.mistakes_found_json)}</div>
+    <div style="font-size:12.5px; color:#15803d; margin-top:4px;">Correction: ${escapeHtml(m.self_learned_rule || 'Pending')}</div>
+  </div>`).join('') || 'No missed opportunities logged.';
+};
+
+
+
+// ── P0 FIX: Authenticated Fetch + Blob Evidence Downloader, Health Table & Preview ──
+window._getAuthHeaders = function() {
+  const tok = localStorage.getItem('chatgcm_token') || localStorage.getItem('gcm_admin_token') || localStorage.getItem('admin_token') || '';
+  return tok ? { 'Authorization': `Bearer ${tok}` } : {};
+};
+
+window.downloadAuthenticatedBlob = async function(url, filename) {
+  const fb = document.getElementById('impl-evidence-feedback');
+  if (fb) { fb.style.display = 'block'; fb.style.color = '#1d4ed8'; fb.textContent = `⏳ Downloading ${filename}...`; }
+  try {
+    const r = await fetch(url, { headers: window._getAuthHeaders(), credentials: 'include' });
+    const ct = (r.headers.get('content-type') || '').toLowerCase();
+    if (!r.ok) {
+      let errMsg = `HTTP ${r.status}`;
+      try { const j = await r.json(); errMsg = j.error || errMsg; } catch {}
+      throw new Error(errMsg);
+    }
+    if (ct.includes('text/html')) throw new Error('Session expired (received HTML login instead of file). Please sign in again.');
+    const blob = await r.blob();
+    if (!blob || blob.size === 0) throw new Error('Downloaded file is empty (0 bytes).');
+    const objUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = objUrl;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(objUrl), 5000);
+    if (fb) { fb.style.color = '#15803d'; fb.textContent = `✅ Downloaded ${filename} (${(blob.size/1024).toFixed(1)} KB)`; }
+  } catch (e) {
+    if (fb) {
+      fb.style.color = '#dc2626';
+      fb.innerHTML = `❌ Download failed for <strong>${escapeHtml(filename)}</strong>: ${escapeHtml(e.message || e)} <button class="btn btn-xs btn-outline" onclick="downloadAuthenticatedBlob('${escapeHtml(url)}','${escapeHtml(filename)}')">Retry</button>`;
+    }
+  }
+};
+
+window.previewAuthenticatedEvidence = async function(filename) {
+  try {
+    const r = await fetch(`/api/admin/gcm-ai/evidence?file=${encodeURIComponent(filename)}`, { headers: window._getAuthHeaders(), credentials: 'include' });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const txt = await r.text();
+    let modal = document.getElementById('evidence-preview-modal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'evidence-preview-modal';
+      modal.style.cssText = 'position:fixed; inset:0; background:rgba(15,23,42,0.6); z-index:9999; display:flex; align-items:center; justify-content:center; padding:16px;';
+      modal.onclick = (e) => { if (e.target === modal) modal.style.display = 'none'; };
+      document.body.appendChild(modal);
+    }
+    modal.style.display = 'flex';
+    modal.innerHTML = `<div style="width:min(820px,95vw); max-height:85vh; background:#fff; border-radius:12px; padding:16px; display:flex; flex-direction:column; gap:10px;">
+      <div style="display:flex; justify-content:space-between; align-items:center;"><strong>👁️ Preview: ${escapeHtml(filename)}</strong><button class="btn btn-xs btn-outline" onclick="document.getElementById('evidence-preview-modal').style.display='none'">Close</button></div>
+      <pre style="margin:0; overflow:auto; background:#f8fafc; padding:12px; border-radius:8px; border:1px solid #e2e8f0; font-size:11.5px; white-space:pre-wrap;">${escapeHtml(txt.slice(0, 12000))}</pre>
+    </div>`;
+  } catch (e) {
+    alert('Preview failed: ' + (e.message || e));
+  }
+};
+
+window.renderEvidenceHealthSection = async function() {
+  const sumEl = document.getElementById('impl-status-summary');
+  if (!sumEl) return;
+  let box = document.getElementById('impl-evidence-downloads');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'impl-evidence-downloads';
+    box.style.cssText = 'margin-top:12px; padding:12px; background:#fff; border:1px solid #e2e8f0; border-radius:10px;';
+    sumEl.appendChild(box);
+  }
+  box.innerHTML = '<div style="font-size:12.5px; color:#64748b;">Checking evidence file health...</div>';
+  try {
+    const r = await fetch('/api/admin/gcm-ai/evidence-status', { headers: window._getAuthHeaders(), credentials: 'include' });
+    const d = await r.json();
+    if (!d.success) throw new Error(d.error || 'Failed to load evidence status');
+    const today = new Date().toISOString().slice(0, 10);
+    const zipName = `ChatGCM_Phase6_Final_Evidence_${today}.zip`;
+    box.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+        <div><strong>🔐 Authenticated Evidence Downloads (Redacted)</strong> &bull; Available: <strong>${d.available_count}/${d.total}</strong></div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-xs btn-primary" onclick="downloadAuthenticatedBlob('/api/admin/gcm-ai/evidence-zip', '${zipName}')">📦 Download All Evidence (ZIP)</button>
+          <button type="button" class="btn btn-xs btn-outline" onclick="renderEvidenceHealthSection()">🔄 Refresh File Status</button>
+        </div>
+      </div>
+      <div id="impl-evidence-feedback" style="display:none; font-size:12.5px; font-weight:600; margin-bottom:8px;"></div>
+      <div style="overflow-x:auto;">
+        <table style="width:100%; border-collapse:collapse; font-size:12px;">
+          <thead><tr style="background:#f1f5f9; text-align:left;"><th style="padding:6px;">File Name</th><th style="padding:6px;">Size</th><th style="padding:6px;">Generated</th><th style="padding:6px;">Status</th><th style="padding:6px;">Actions</th></tr></thead>
+          <tbody>${(d.files || []).map(f => `<tr style="border-top:1px solid #e2e8f0;">
+            <td style="padding:6px; font-family:monospace;">${escapeHtml(f.filename)}</td>
+            <td style="padding:6px;">${f.size_bytes ? (f.size_bytes/1024).toFixed(1) + ' KB' : '0 B'}</td>
+            <td style="padding:6px;">${f.generated_at ? escapeHtml(f.generated_at.replace('T',' ').slice(0,19)) : '—'}</td>
+            <td style="padding:6px;"><span class="badge badge-${f.status==='Available'?'green':'danger'}">${escapeHtml(f.status)}</span></td>
+            <td style="padding:6px; display:flex; gap:4px;">
+              <button type="button" class="btn btn-xs btn-primary" ${f.status!=='Available'?'disabled':''} onclick="downloadAuthenticatedBlob('/api/admin/gcm-ai/evidence?file=${encodeURIComponent(f.filename)}', '${escapeHtml(f.filename)}')">⬇ Download</button>
+              <button type="button" class="btn btn-xs btn-outline" ${f.status!=='Available'?'disabled':''} onclick="previewAuthenticatedEvidence('${escapeHtml(f.filename)}')">👁️ Preview</button>
+            </td>
+          </tr>`).join('')}</tbody>
+        </table>
+      </div>`;
+  } catch (e) {
+    box.innerHTML = `<div style="color:#dc2626; font-size:12.5px;">Failed to load evidence status: ${escapeHtml(e.message || e)}</div>`;
+  }
+};
+
+(function(){
+  const baseLoad = window.loadImplementationStatusPage;
+  window.loadImplementationStatusPage = async function(filterStatus = 'ALL') {
+    if (baseLoad) await baseLoad(filterStatus);
+    await window.renderEvidenceHealthSection();
+  };
+})();

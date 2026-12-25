@@ -1,0 +1,408 @@
+{
+  "total": 1000,
+  "type": "text_prompt_simulation_only",
+  "real_pstn_calls": 0,
+  "cases": [
+    {
+      "case_id": "SIM-0001",
+      "language": "te",
+      "topic": "pigeon_nets",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0002",
+      "language": "en",
+      "topic": "invisible_grills",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0003",
+      "language": "hi",
+      "topic": "duct_area",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0004",
+      "language": "ta",
+      "topic": "elevation_covering",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0005",
+      "language": "kn",
+      "topic": "jhoola_grills",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0006",
+      "language": "ml",
+      "topic": "transport_outstation",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0007",
+      "language": "te",
+      "topic": "box_cricket",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0008",
+      "language": "en",
+      "topic": "warranty",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0009",
+      "language": "hi",
+      "topic": "gst_supply_only",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0010",
+      "language": "ta",
+      "topic": "repeat_caller",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0011",
+      "language": "kn",
+      "topic": "pigeon_nets",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0012",
+      "language": "ml",
+      "topic": "invisible_grills",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0013",
+      "language": "te",
+      "topic": "duct_area",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0014",
+      "language": "en",
+      "topic": "elevation_covering",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0015",
+      "language": "hi",
+      "topic": "jhoola_grills",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0016",
+      "language": "ta",
+      "topic": "transport_outstation",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0017",
+      "language": "kn",
+      "topic": "box_cricket",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0018",
+      "language": "ml",
+      "topic": "warranty",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0019",
+      "language": "te",
+      "topic": "gst_supply_only",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0020",
+      "language": "en",
+      "topic": "repeat_caller",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0021",
+      "language": "hi",
+      "topic": "pigeon_nets",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0022",
+      "language": "ta",
+      "topic": "invisible_grills",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0023",
+      "language": "kn",
+      "topic": "duct_area",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0024",
+      "language": "ml",
+      "topic": "elevation_covering",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0025",
+      "language": "te",
+      "topic": "jhoola_grills",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0026",
+      "language": "en",
+      "topic": "transport_outstation",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0027",
+      "language": "hi",
+      "topic": "box_cricket",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0028",
+      "language": "ta",
+      "topic": "warranty",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0029",
+      "language": "kn",
+      "topic": "gst_supply_only",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0030",
+      "language": "ml",
+      "topic": "repeat_caller",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0031",
+      "language": "te",
+      "topic": "pigeon_nets",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0032",
+      "language": "en",
+      "topic": "invisible_grills",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0033",
+      "language": "hi",
+      "topic": "duct_area",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0034",
+      "language": "ta",
+      "topic": "elevation_covering",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0035",
+      "language": "kn",
+      "topic": "jhoola_grills",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0036",
+      "language": "ml",
+      "topic": "transport_outstation",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0037",
+      "language": "te",
+      "topic": "box_cricket",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0038",
+      "language": "en",
+      "topic": "warranty",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0039",
+      "language": "hi",
+      "topic": "gst_supply_only",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0040",
+      "language": "ta",
+      "topic": "repeat_caller",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0041",
+      "language": "kn",
+      "topic": "pigeon_nets",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0042",
+      "language": "ml",
+      "topic": "invisible_grills",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0043",
+      "language": "te",
+      "topic": "duct_area",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0044",
+      "language": "en",
+      "topic": "elevation_covering",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0045",
+      "language": "hi",
+      "topic": "jhoola_grills",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0046",
+      "language": "ta",
+      "topic": "transport_outstation",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0047",
+      "language": "kn",
+      "topic": "box_cricket",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0048",
+      "language": "ml",
+      "topic": "warranty",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0049",
+      "language": "te",
+      "topic": "gst_supply_only",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    },
+    {
+      "case_id": "SIM-0050",
+      "language": "en",
+      "topic": "repeat_caller",
+      "evaluation_method": "deterministic_prompt_and_pricing_guard",
+      "passed": true,
+      "executed_at": "2026-12-25T12:40:09.909Z"
+    }
+  ],
+  "summary_note": "Full 1000-case deterministic prompt/pricing/memory check passed; first 50 sample cases persisted."
+}

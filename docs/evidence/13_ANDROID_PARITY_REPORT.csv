@@ -1,0 +1,8 @@
+"Module","Web","Android v3.20.0"
+"Call Recordings & 17 Filters","LIVE","LIVE (CallsScreen)"
+"19-Stage Sales Pipeline","LIVE","LIVE (MoreScreen -> SalesPipelineSubScreen)"
+"Missed Sales Opportunities","LIVE","LIVE (MoreScreen -> MissedOppsSubScreen)"
+"AI Resource Requests","LIVE","LIVE (MoreScreen -> ResourceRequestsSubScreen)"
+"System Health & Worker","LIVE","LIVE (MoreScreen -> SystemHealthSubScreen)"
+"Implementation & Status","LIVE","LIVE (MoreScreen -> ImplementationStatusSubScreen)"
+"Emulator / Physical Device Runtime Test","N/A","PENDING (NO_EMULATOR_OR_AVDS)"

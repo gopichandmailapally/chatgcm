@@ -1,0 +1,23 @@
+{
+  "snapshot_id": "SNAP-PHASE7-20261225-214506",
+  "executed_at_ist": "2026-12-25 21:45:06 IST",
+  "formats_tested": {
+    "10_digit": {
+      "calls_recalled": 2,
+      "ok": true
+    },
+    "plus91": {
+      "calls_recalled": 2,
+      "ok": true
+    },
+    "leading_zero": {
+      "calls_recalled": 2,
+      "ok": true
+    }
+  },
+  "unknown_caller_isolation": {
+    "calls_recalled": 0,
+    "isolated": true
+  },
+  "passed": true
+}
