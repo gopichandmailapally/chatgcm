@@ -18,10 +18,14 @@ import {
 initDatabase();
 seedGcmAiGovernanceDefaults();
 
-// 0. Transparent AI Identity & Exact Opening Question
+// 0. Approved Telugu Business Opening Greeting (Human-natural GCM Enterprises greeting, no AI disclosure)
 assert.equal(
   GCM_AI_MODELFILE_CONFIG.openingGreetingTe,
-  'నమస్కారం అండి, నేను జీసీఎం ఏఐ అసిస్టెంట్‌ని. మీకు ఏ ప్రోడక్ట్ కావాలి అండి?'
+  'నమస్కారం సార్, జీసీఎం ఎంటర్‌ప్రైజెస్ నుండి మాట్లాడుతున్నాను. మా ప్రొడక్ట్స్ లో మీకు ఏ ప్రొడక్ట్ రిక్వైర్మెంట్ ఉందో తెలుసుకోవచ్చా సార్?'
+);
+assert.equal(
+  GCM_AI_MODELFILE_CONFIG.openingGreetingTe.includes('ఏఐ అసిస్టెంట్'),
+  false
 );
 
 // 0b. Vague Product Description Disambiguation

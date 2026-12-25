@@ -94,11 +94,29 @@
 
   const currentTenant = TENANTS[websiteId] || TENANTS["gcm-enterprises"];
 
-  // Generate or restore session ID
-  let sessionId = localStorage.getItem("gcm_chat_session_" + websiteId);
+  // Generate or restore session ID and cryptographic sessionSecret
+  const SESSION_KEY = "gcm_chat_session_" + websiteId;
+  const SECRET_KEY = "gcm_chat_secret_" + websiteId;
+
+  function createFreshSessionId() {
+    if (window.crypto && typeof window.crypto.randomUUID === "function") {
+      return "SESS-" + window.crypto.randomUUID();
+    }
+    return "SESS-" + Date.now().toString(36).toUpperCase() + "-" + Math.random().toString(36).substring(2, 10).toUpperCase();
+  }
+
+  let sessionId = localStorage.getItem(SESSION_KEY);
+  let sessionSecret = localStorage.getItem(SECRET_KEY) || "";
   if (!sessionId) {
-    sessionId = "SESS-" + Math.random().toString(36).substring(2, 9).toUpperCase();
-    localStorage.setItem("gcm_chat_session_" + websiteId, sessionId);
+    sessionId = createFreshSessionId();
+    localStorage.setItem(SESSION_KEY, sessionId);
+  }
+
+  function rotateWidgetSession() {
+    sessionId = createFreshSessionId();
+    sessionSecret = "";
+    localStorage.setItem(SESSION_KEY, sessionId);
+    localStorage.removeItem(SECRET_KEY);
   }
 
   // Inject Styles
@@ -456,6 +474,49 @@
     }
   };
 
+  // Restore conversation history across page refreshes when sessionSecret is present
+  if (sessionId && sessionSecret) {
+    fetch(`${apiBase}/api/chat/history/${encodeURIComponent(sessionId)}`, {
+      method: "GET",
+      headers: { "X-Chat-Session-Secret": sessionSecret }
+    })
+      .then((r) => r.json().then((d) => ({ ok: r.ok, status: r.status, data: d })))
+      .then((result) => {
+        if (result.ok && result.data && result.data.success && Array.isArray(result.data.messages)) {
+          for (const m of result.data.messages) {
+            if (m && m.content && (m.role === "user" || m.role === "assistant")) {
+              appendMessage(m.role, m.content);
+            }
+          }
+        } else if (result.status === 401 || result.status === 403 || result.status === 404) {
+          rotateWidgetSession();
+        }
+      })
+      .catch(() => {});
+  }
+
+  async function sendChatWithMigrationRetry(message, allowRotateRetry) {
+    const headers = { "Content-Type": "application/json" };
+    if (sessionSecret) {
+      headers["X-Chat-Session-Secret"] = sessionSecret;
+    }
+    const res = await fetch(`${apiBase}/api/chat`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        websiteId,
+        sessionId,
+        message
+      })
+    });
+    const data = await res.json();
+    if ((res.status === 401 || res.status === 403) && allowRotateRetry) {
+      rotateWidgetSession();
+      return sendChatWithMigrationRetry(message, false);
+    }
+    return data;
+  }
+
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const message = input.value.trim();
@@ -474,21 +535,19 @@
     messagesContainer.scrollTop = messagesContainer.scrollHeight;
 
     try {
-      const res = await fetch(`${apiBase}/api/chat`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          websiteId,
-          sessionId,
-          message
-        })
-      });
-
-      const data = await res.json();
+      const data = await sendChatWithMigrationRetry(message, true);
       const typing = document.getElementById("gcm-typing");
       if (typing) typing.remove();
 
       if (data.success) {
+        if (data.sessionId && data.sessionId !== sessionId) {
+          sessionId = data.sessionId;
+          localStorage.setItem(SESSION_KEY, sessionId);
+        }
+        if (data.sessionSecret) {
+          sessionSecret = data.sessionSecret;
+          localStorage.setItem(SECRET_KEY, sessionSecret);
+        }
         appendMessage("assistant", data.reply, data.cardType, data.cardData);
       } else {
         appendMessage("assistant", "⚠️ " + (data.error || "Unable to compute quote. Please try again."));
