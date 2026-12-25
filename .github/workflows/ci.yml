@@ -106,8 +106,10 @@ jobs:
       - name: Build Debug APK & Run Unit Tests
         working-directory: android
         run: |
+          set -o pipefail
           chmod +x ./gradlew
-          ./gradlew assembleDebug testDebugUnitTest --no-daemon --stacktrace
+          mkdir -p ../artifacts
+          ./gradlew assembleDebug testDebugUnitTest --no-daemon --console=plain 2>&1 | tee ../artifacts/android-gradle.log
 
       - name: Run Android Lint (Non-blocking Report)
         if: always()
@@ -129,6 +131,7 @@ jobs:
           name: chatgcm-android-${{ github.sha }}
           path: |
             artifacts/android-apk-sha256.txt
+            artifacts/android-gradle.log
             android/app/build/outputs/apk/debug/*.apk
             android/app/build/reports/lint-results-debug.html
           retention-days: 30
