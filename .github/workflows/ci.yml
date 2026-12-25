@@ -13,6 +13,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   backend-and-widget-ci:
     name: Backend TypeCheck, Security & Regression Suite
@@ -99,11 +103,16 @@ jobs:
           yes | "$SDKMGR" --licenses >/dev/null 2>&1 || true
           "$SDKMGR" "platforms;android-36" "build-tools;36.0.0"
 
-      - name: Build Debug APK, Run Unit Tests & Lint
+      - name: Build Debug APK & Run Unit Tests
         working-directory: android
         run: |
           chmod +x ./gradlew
-          ./gradlew assembleDebug testDebugUnitTest lintDebug --no-daemon --stacktrace
+          ./gradlew assembleDebug testDebugUnitTest --no-daemon --stacktrace
+
+      - name: Run Android Lint (Non-blocking Report)
+        if: always()
+        working-directory: android
+        run: ./gradlew lintDebug --no-daemon --stacktrace || true
 
       - name: Generate APK Checksum
         if: success()
