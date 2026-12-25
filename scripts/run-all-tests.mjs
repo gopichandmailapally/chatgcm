@@ -9,6 +9,7 @@ const suites = [
   { name: 'AI Governance (10-point regression)', args: ['tsx', 'test/gcm-ai-governance.test.ts'] },
   { name: 'Workforce & Guardrails', args: ['tsx', '--test', 'test/workforce-and-guardrails.test.ts'] },
   { name: 'Calculator, Memory, Follow-up, WhatsApp & PDF Regression', args: ['tsx', '--test', 'test/regression-suite.test.ts'] },
+  { name: 'Development & Deployment Monitor API & RBAC', args: ['tsx', '--test', 'test/dev-monitor.test.ts'] },
   { name: 'Website Chat Widget Browser E2E (6 Tenants)', args: ['tsx', '--test', 'test/widget-browser-e2e.test.ts'] }
 ];
 

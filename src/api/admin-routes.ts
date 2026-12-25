@@ -12,6 +12,7 @@ import { Router } from 'express';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { db } from '../db/database.js';
 import { knowledgeEngine } from '../ai/knowledge-engine.js';
 import { getAgentPerformanceSummary, getAgentLogs } from '../ai/agent-audit-service.js';
@@ -718,6 +719,139 @@ adminRouter.post('/pricing/tenant-override', requireRole(['SUPER_ADMIN']), (req,
     `).run(overrideId, tenantId, productId, overrideRate, gstPct ?? null, effDate, notes || null);
 
     res.json({ success: true, message: `Tenant override set for ${tenantId}`, overrideId });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// ── 10. Development & Deployment Monitor (Read-Only, Sanitized, Live Identity) ──
+adminRouter.get('/dev-monitor', requireRole(['SUPER_ADMIN', 'TENANT_ADMIN', 'AUDITOR']), (_req, res) => {
+  try {
+    const rootDir = process.cwd();
+    const safeExecGit = (args: string[]): string | null => {
+      try {
+        if (!fs.existsSync(path.join(rootDir, '.git'))) return null;
+        return execFileSync('git', args, { cwd: rootDir, encoding: 'utf8', timeout: 3000 }).trim();
+      } catch {
+        return null;
+      }
+    };
+    const readJsonSafe = (relPath: string): any | null => {
+      try {
+        const full = path.join(rootDir, relPath);
+        if (!fs.existsSync(full)) return null;
+        return JSON.parse(fs.readFileSync(full, 'utf8'));
+      } catch {
+        return null;
+      }
+    };
+
+    const buildManifest = readJsonSafe('artifacts/build-manifest.json');
+    const pkg = readJsonSafe('package.json');
+    const regressionReport = readJsonSafe('artifacts/regression-report.json');
+    const tracker = readJsonSafe('docs/MASTER_ISSUE_AND_REQUIREMENTS_TRACKER.json');
+
+    const gitBranch = safeExecGit(['rev-parse', '--abbrev-ref', 'HEAD']) || buildManifest?.branch || null;
+    const gitCommitSha = safeExecGit(['rev-parse', 'HEAD']) || process.env.GITHUB_SHA || buildManifest?.commitSha || null;
+    const mainCommitSha = safeExecGit(['rev-parse', 'origin/main']) || safeExecGit(['rev-parse', 'main']) || null;
+    const gitDirtyRaw = safeExecGit(['status', '--porcelain']);
+    const uncommittedCount = gitDirtyRaw === null ? null : (gitDirtyRaw ? gitDirtyRaw.split('\n').filter(Boolean).length : 0);
+
+    let androidVersionName: string | null = null;
+    let androidVersionCode: number | null = null;
+    try {
+      const gradlePath = path.join(rootDir, 'android/app/build.gradle.kts');
+      if (fs.existsSync(gradlePath)) {
+        const gradleTxt = fs.readFileSync(gradlePath, 'utf8');
+        androidVersionName = gradleTxt.match(/versionName\s*=\s*"([^"]+)"/)?.[1] || null;
+        const vc = gradleTxt.match(/versionCode\s*=\s*(\d+)/)?.[1];
+        androidVersionCode = vc ? Number(vc) : null;
+      }
+    } catch {}
+
+    let androidChecksum: string | null = null;
+    try {
+      const csumPath = path.join(rootDir, 'artifacts/android-apk-sha256.txt');
+      if (fs.existsSync(csumPath)) {
+        androidChecksum = fs.readFileSync(csumPath, 'utf8').trim().split(/\s+/)[0] || null;
+      }
+    } catch {}
+
+    let dbHealthy = false;
+    let dbTableCount = 0;
+    try {
+      const ok = db.prepare('SELECT 1 as ok').get() as any;
+      dbHealthy = ok?.ok === 1;
+      dbTableCount = (db.prepare("SELECT COUNT(*) as c FROM sqlite_master WHERE type='table'").get() as any)?.c || 0;
+    } catch {}
+
+    let latestWorker: any = null;
+    try {
+      const hasWorkerTbl = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='worker_execution_history'").get();
+      if (hasWorkerTbl) {
+        latestWorker = db.prepare('SELECT id, trigger_type, status, completed_at FROM worker_execution_history ORDER BY id DESC LIMIT 1').get() || null;
+      }
+    } catch {}
+
+    const trackerItems: any[] = Array.isArray(tracker?.items) ? tracker.items : [];
+    const trackerCounts: Record<string, number> = {};
+    for (const item of trackerItems) {
+      const st = String(item?.status || 'UNKNOWN');
+      trackerCounts[st] = (trackerCounts[st] || 0) + 1;
+    }
+
+    const stagingCommit = process.env.STAGING_COMMIT_SHA || null;
+    const productionCommit = process.env.PRODUCTION_COMMIT_SHA || null;
+
+    const indicators = {
+      backendHealth: dbHealthy ? 'GREEN' : 'RED',
+      databaseHealth: dbHealthy ? 'GREEN' : 'RED',
+      backgroundWorkerHealth: latestWorker ? (latestWorker.status === 'FAILED' ? 'RED' : 'GREEN') : 'GREY',
+      sourceSyncStatus: uncommittedCount === null ? 'GREY' : (uncommittedCount > 0 ? 'YELLOW' : 'GREEN'),
+      ciTestStatus: !regressionReport ? 'GREY' : (regressionReport.failedSuites === 0 ? 'GREEN' : 'RED'),
+      stagingStatus: stagingCommit ? (stagingCommit === gitCommitSha ? 'GREEN' : 'YELLOW') : 'GREY',
+      productionStatus: productionCommit ? (productionCommit === mainCommitSha ? 'GREEN' : 'YELLOW') : 'GREY',
+      androidReleaseStatus: androidChecksum ? 'GREEN' : (androidVersionName ? 'YELLOW' : 'GREY')
+    };
+
+    res.json({
+      success: true,
+      timestamp: new Date().toISOString(),
+      indicators,
+      versions: {
+        latestMainCommit: mainCommitSha,
+        currentBranch: gitBranch,
+        currentBranchCommit: gitCommitSha,
+        uncommittedChanges: uncommittedCount,
+        productionBackendCommit: productionCommit,
+        productionFrontendVersion: pkg?.version || null,
+        stagingCommit,
+        androidSourceCommit: gitCommitSha,
+        androidVersionName,
+        androidVersionCode,
+        androidReleaseChecksum: androidChecksum,
+        databaseMigrationVersion: 'sqlite-baseline-v1',
+        buildArtifactCommit: buildManifest?.commitSha || null
+      },
+      health: {
+        dbHealthy,
+        dbTableCount,
+        latestWorker
+      },
+      tests: regressionReport ? {
+        commit: regressionReport.commit,
+        timestamp: regressionReport.timestamp,
+        totalSuites: regressionReport.totalSuites,
+        passedSuites: regressionReport.passedSuites,
+        failedSuites: regressionReport.failedSuites,
+        results: regressionReport.results
+      } : null,
+      tracker: {
+        totalItems: trackerItems.length,
+        counts: trackerCounts,
+        items: trackerItems
+      }
+    });
   } catch (error: any) {
     res.status(500).json({ success: false, error: error.message });
   }

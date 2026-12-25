@@ -6112,3 +6112,66 @@ window.renderEvidenceHealthSection = async function() {
     await window.renderEvidenceHealthSection();
   };
 })();
+
+window.loadDevMonitorPage = async function() {
+  const box = document.getElementById('dev-monitor-body');
+  if (!box) return;
+  box.innerHTML = '<div style="padding:14px; color:#64748b;">Loading real-time development &amp; deployment status...</div>';
+  try {
+    const r = await fetch('/api/admin/dev-monitor');
+    const d = await r.json();
+    if (!d.success) throw new Error(d.error || 'Failed to load monitor');
+    const badgeColor = (st) => {
+      if (st === 'GREEN') return 'background:#dcfce7; color:#166534; border:1px solid #86efac;';
+      if (st === 'YELLOW') return 'background:#fef9c3; color:#854d0e; border:1px solid #fde047;';
+      if (st === 'RED') return 'background:#fee2e2; color:#991b1b; border:1px solid #fca5a5;';
+      return 'background:#f1f5f9; color:#475569; border:1px solid #cbd5e1;';
+    };
+    const ind = d.indicators || {};
+    const v = d.versions || {};
+    const t = d.tracker || {};
+    box.innerHTML = `
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:10px;">
+        ${Object.entries(ind).map(([k, val]) => `
+          <div style="background:#fff; border:1px solid #e2e8f0; border-radius:10px; padding:12px;">
+            <div style="font-size:11.5px; color:#64748b; text-transform:uppercase;">${escapeHtml(k)}</div>
+            <div style="margin-top:6px;"><span style="padding:3px 10px; border-radius:999px; font-size:12px; font-weight:700; ${badgeColor(val)}">${escapeHtml(val)}</span></div>
+          </div>
+        `).join('')}
+      </div>
+      <div style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:14px;">
+        <h3 style="margin:0 0 10px; font-size:15px;">GitHub &amp; Build Version Reconciliation</h3>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:8px; font-size:12.5px;">
+          <div><strong>Branch:</strong> <code>${escapeHtml(v.currentBranch || 'unavailable')}</code></div>
+          <div><strong>Current Commit:</strong> <code>${escapeHtml(v.currentBranchCommit || 'unavailable')}</code></div>
+          <div><strong>Main Commit:</strong> <code>${escapeHtml(v.latestMainCommit || 'unavailable')}</code></div>
+          <div><strong>Uncommitted Changes:</strong> ${v.uncommittedChanges === null ? 'unavailable' : v.uncommittedChanges}</div>
+          <div><strong>Staging Commit:</strong> <code>${escapeHtml(v.stagingCommit || 'not deployed')}</code></div>
+          <div><strong>Production Commit:</strong> <code>${escapeHtml(v.productionBackendCommit || 'not deployed')}</code></div>
+          <div><strong>Android Version:</strong> ${escapeHtml(v.androidVersionName || 'N/A')} (code ${escapeHtml(String(v.androidVersionCode ?? 'N/A'))})</div>
+          <div><strong>Android Checksum:</strong> <code>${escapeHtml(v.androidReleaseChecksum || 'pending CI artifact')}</code></div>
+        </div>
+      </div>
+      <div style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:14px;">
+        <h3 style="margin:0 0 10px; font-size:15px;">Master Issue &amp; Requirements Tracker (${t.totalItems || 0} items)</h3>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; font-size:12px;">
+          ${Object.entries(t.counts || {}).map(([k, cnt]) => `<span style="background:#f8fafc; border:1px solid #e2e8f0; padding:4px 10px; border-radius:999px;"><strong>${escapeHtml(k)}:</strong> ${cnt}</span>`).join('')}
+        </div>
+        <div style="max-height:320px; overflow:auto;">
+          <table style="width:100%; border-collapse:collapse; font-size:12px;">
+            <thead><tr style="background:#f8fafc; text-align:left;"><th style="padding:6px;">ID</th><th style="padding:6px;">Category</th><th style="padding:6px;">Status</th><th style="padding:6px;">Description</th></tr></thead>
+            <tbody>${(t.items || []).map((it) => `
+              <tr style="border-top:1px solid #e2e8f0;">
+                <td style="padding:6px; font-weight:700;">${escapeHtml(it.id)}</td>
+                <td style="padding:6px;">${escapeHtml(it.category)}</td>
+                <td style="padding:6px;"><strong>${escapeHtml(it.status)}</strong></td>
+                <td style="padding:6px;">${escapeHtml(it.description)}</td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>`;
+  } catch (err) {
+    box.innerHTML = `<div style="color:#dc2626; padding:12px;">Failed to load Development Monitor: ${escapeHtml(err.message || err)}</div>`;
+  }
+};

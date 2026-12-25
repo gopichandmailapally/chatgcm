@@ -1,0 +1,7 @@
+# Mandatory Project Protocol for AI Agents
+Follow `docs/CHATGCM_PERMANENT_DEVELOPMENT_PROTOCOL.md` on every task:
+1. Work on dedicated branches; never merge failing builds into `main` or deploy to production without owner approval.
+2. Run `npm run build` and `npm test` after changes; never weaken assertions or fabricate test results.
+3. Commit and push every completed update to GitHub (`origin`) and verify the remote SHA.
+4. Keep `docs/MASTER_ISSUE_AND_REQUIREMENTS_TRACKER.json` synchronized with actual test and verification status.
+5. Never commit secrets, `.env` files, keystores, customer databases, or private recordings.
