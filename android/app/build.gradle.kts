@@ -18,9 +18,9 @@ android {
   signingConfigs {
     create("release") {
       storeFile = file("../chatgcm-release.jks")
-      storePassword = System.getenv("CHATGCM_KEYSTORE_PASS") ?: "CHANGE_ME_KEYSTORE_PASS"
+      storePassword = System.getenv("CHATGCM_KEYSTORE_PASS") ?: ""
       keyAlias = "chatgcm"
-      keyPassword = System.getenv("CHATGCM_KEY_PASS") ?: "CHANGE_ME_KEYSTORE_PASS"
+      keyPassword = System.getenv("CHATGCM_KEY_PASS") ?: ""
     }
   }
 
