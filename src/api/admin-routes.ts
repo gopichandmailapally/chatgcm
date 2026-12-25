@@ -756,6 +756,8 @@ adminRouter.get('/dev-monitor', requireRole(['SUPER_ADMIN', 'TENANT_ADMIN', 'AUD
     const mainCommitSha = safeExecGit(['rev-parse', 'origin/main']) || safeExecGit(['rev-parse', 'main']) || null;
     const gitDirtyRaw = safeExecGit(['status', '--porcelain']);
     const uncommittedCount = gitDirtyRaw === null ? null : (gitDirtyRaw ? gitDirtyRaw.split('\n').filter(Boolean).length : 0);
+    const unpushedRaw = safeExecGit(['rev-list', '--count', '@{u}..HEAD']);
+    const unpushedCount = unpushedRaw !== null ? Number(unpushedRaw) : null;
 
     let androidVersionName: string | null = null;
     let androidVersionCode: number | null = null;
@@ -807,7 +809,7 @@ adminRouter.get('/dev-monitor', requireRole(['SUPER_ADMIN', 'TENANT_ADMIN', 'AUD
       backendHealth: dbHealthy ? 'GREEN' : 'RED',
       databaseHealth: dbHealthy ? 'GREEN' : 'RED',
       backgroundWorkerHealth: latestWorker ? (latestWorker.status === 'FAILED' ? 'RED' : 'GREEN') : 'GREY',
-      sourceSyncStatus: uncommittedCount === null ? 'GREY' : (uncommittedCount > 0 ? 'YELLOW' : 'GREEN'),
+      sourceSyncStatus: uncommittedCount === null ? 'GREY' : ((uncommittedCount > 0 || (unpushedCount !== null && unpushedCount > 0)) ? 'YELLOW' : 'GREEN'),
       ciTestStatus: !regressionReport ? 'GREY' : (regressionReport.failedSuites === 0 ? 'GREEN' : 'RED'),
       stagingStatus: stagingCommit ? (stagingCommit === gitCommitSha ? 'GREEN' : 'YELLOW') : 'GREY',
       productionStatus: productionCommit ? (productionCommit === mainCommitSha ? 'GREEN' : 'YELLOW') : 'GREY',
@@ -823,6 +825,7 @@ adminRouter.get('/dev-monitor', requireRole(['SUPER_ADMIN', 'TENANT_ADMIN', 'AUD
         currentBranch: gitBranch,
         currentBranchCommit: gitCommitSha,
         uncommittedChanges: uncommittedCount,
+        unpushedCommits: unpushedCount,
         productionBackendCommit: productionCommit,
         productionFrontendVersion: pkg?.version || null,
         stagingCommit,
