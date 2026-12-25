@@ -18,31 +18,35 @@ import { getAgentPerformanceSummary, getAgentLogs } from '../ai/agent-audit-serv
 import { sendWhatsAppMessage, formatPhoneNumber } from '../whatsapp/whatsapp-client.js';
 import { broadcastWhatsAppEvent } from './whatsapp-routes.js';
 import { logLeadActivity } from '../crm/lead-service.js';
+import { requireRole, getEffectiveTenantId } from '../middleware/auth.js';
 
 export const adminRouter = Router();
 
 // ── 1. Master System Stats ───────────────────────────────────────────────────
 adminRouter.get('/stats', (req, res) => {
   try {
-    const totalLeads = (db.prepare('SELECT COUNT(*) as count FROM leads').get() as any)?.count || 0;
-    const activeConversations = (db.prepare('SELECT COUNT(*) as count FROM conversations').get() as any)?.count || 0;
-    const quotationsSent = (db.prepare('SELECT COUNT(*) as count FROM quotations').get() as any)?.count || 0;
+    const t = getEffectiveTenantId(req, req.query.websiteId as string);
+    const totalLeads = (db.prepare('SELECT COUNT(*) as count FROM leads WHERE (? IS NULL OR website_id = ?)').get(t, t) as any)?.count || 0;
+    const activeConversations = (db.prepare('SELECT COUNT(*) as count FROM conversations WHERE (? IS NULL OR website_id = ?)').get(t, t) as any)?.count || 0;
+    const quotationsSent = (db.prepare('SELECT COUNT(*) as count FROM quotations WHERE (? IS NULL OR website_id = ?)').get(t, t) as any)?.count || 0;
     const pendingApprovals = (db.prepare("SELECT COUNT(*) as count FROM owner_approvals WHERE status = 'PENDING'").get() as any)?.count || 0;
-    const pipelineValue = (db.prepare("SELECT SUM(grand_total) as total FROM quotations WHERE status != 'REJECTED'").get() as any)?.total || 0;
+    const pipelineValue = (db.prepare("SELECT SUM(grand_total) as total FROM quotations WHERE status != 'REJECTED' AND (? IS NULL OR website_id = ?)").get(t, t) as any)?.total || 0;
 
     const leadsByStage = db.prepare(`
       SELECT stage, COUNT(*) as count 
       FROM leads 
+      WHERE (? IS NULL OR website_id = ?)
       GROUP BY stage
-    `).all();
+    `).all(t, t);
 
     const recentLeads = db.prepare(`
       SELECT l.*, w.brand_name 
       FROM leads l 
       LEFT JOIN websites w ON l.website_id = w.id 
+      WHERE (? IS NULL OR l.website_id = ?)
       ORDER BY l.created_at DESC 
       LIMIT 8
-    `).all();
+    `).all(t, t);
 
     res.json({
       success: true,
@@ -62,14 +66,14 @@ adminRouter.get('/stats', (req, res) => {
 });
 
 // ── 2. Meta Cloud API Connection Module ──────────────────────────────────────
-adminRouter.get('/meta/connections', (req, res) => {
+adminRouter.get('/meta/connections', requireRole(['SUPER_ADMIN', 'TENANT_ADMIN']), (req, res) => {
   try {
-    const connections = db.prepare('SELECT * FROM whatsapp_connections ORDER BY is_default DESC, created_at ASC').all();
+    const connections = db.prepare('SELECT id, phone_number, display_name, phone_number_id, waba_id, quality_rating, status, is_default, created_at FROM whatsapp_connections ORDER BY is_default DESC, created_at ASC').all();
     res.json({
       success: true,
       connections,
       webhookEndpoint: 'https://chatgcm.in/api/whatsapp/webhook',
-      verifyToken: process.env.WHATSAPP_VERIFY_TOKEN || 'gcm_whatsapp_verify_2026',
+      verifyTokenConfigured: Boolean((process.env.WHATSAPP_VERIFY_TOKEN || '').trim()),
       activeStreamUrl: 'https://chatgcm.in/api/whatsapp/stream'
     });
   } catch (error: any) {
@@ -77,7 +81,7 @@ adminRouter.get('/meta/connections', (req, res) => {
   }
 });
 
-adminRouter.post('/meta/connections', (req, res) => {
+adminRouter.post('/meta/connections', requireRole(['SUPER_ADMIN', 'TENANT_ADMIN']), (req, res) => {
   try {
     const { phoneNumber, displayName, phoneNumberId, wabaId, accessToken, webhookVerifyToken } = req.body;
     if (!phoneNumber || !phoneNumberId || !wabaId) {
@@ -88,7 +92,7 @@ adminRouter.post('/meta/connections', (req, res) => {
     db.prepare(`
       INSERT INTO whatsapp_connections (id, phone_number, display_name, phone_number_id, waba_id, access_token, webhook_verify_token, quality_rating, status, is_default)
       VALUES (?, ?, ?, ?, ?, ?, ?, 'GREEN', 'CONNECTED', 0)
-    `).run(id, phoneNumber, displayName || phoneNumber, phoneNumberId, wabaId, accessToken || null, webhookVerifyToken || 'gcm_whatsapp_verify_2026');
+    `).run(id, phoneNumber, displayName || phoneNumber, phoneNumberId, wabaId, accessToken || null, webhookVerifyToken || null);
 
     res.json({ success: true, message: 'WhatsApp Business connection added.', connectionId: id });
   } catch (error: any) {
@@ -542,7 +546,7 @@ adminRouter.get('/pricing/matrix', (req, res) => {
   }
 });
 
-adminRouter.post('/pricing/update', (req, res) => {
+adminRouter.post('/pricing/update', requireRole(['SUPER_ADMIN']), (req, res) => {
   try {
     const { productId, tenantId = 'ALL', field, newValue, changedBy = 'ADMIN_USER', effectiveFrom } = req.body;
     if (!productId || !field || newValue === undefined) {
@@ -643,7 +647,7 @@ adminRouter.get('/pricing/history', (req, res) => {
   }
 });
 
-adminRouter.post('/pricing/rollback', (req, res) => {
+adminRouter.post('/pricing/rollback', requireRole(['SUPER_ADMIN']), (req, res) => {
   try {
     const { auditId, revertedBy = 'ADMIN_ROLLBACK' } = req.body;
     if (!auditId) {
@@ -693,7 +697,7 @@ adminRouter.post('/pricing/rollback', (req, res) => {
   }
 });
 
-adminRouter.post('/pricing/tenant-override', (req, res) => {
+adminRouter.post('/pricing/tenant-override', requireRole(['SUPER_ADMIN']), (req, res) => {
   try {
     const { tenantId, productId, overrideRate, gstPct, notes, effectiveFrom } = req.body;
     if (!tenantId || !productId || overrideRate === undefined) {

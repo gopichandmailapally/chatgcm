@@ -16,7 +16,8 @@ import { gcmAiRouter } from './api/gcm-ai-routes.js';
 import { whatsappRouter } from './api/whatsapp-routes.js';
 import { attachExotelVoiceStreamServer } from './voice/exotel-voice-stream.js';
 import { startFollowUpScheduler } from './cron/follow-up-engine.js';
-import { requireAuth, requireTenantScope } from './middleware/auth.js';
+import { requireAuth, requireRole, requireTenantScope, extractAndVerifyToken } from './middleware/auth.js';
+import { getPrivateEstimationPdfPath, verifySignedDocumentToken } from './crm/pdf-generator.js';
 import { seedGcmAiGovernanceDefaults } from './ai/gcm-ai-governance.js';
 
 dotenv.config({ path: '/var/www/chatgcm.in/.env' });
@@ -59,10 +60,20 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Admin-Key', 'X-API-Key', 'X-Bridge-Token', 'X-Website-Id']
 }));
 
-app.use(express.json({ limit: '25mb' }));
+app.use(express.json({
+  limit: '25mb',
+  verify: (req: any, _res, buf) => {
+    req.rawBody = buf;
+  }
+}));
 app.use(express.urlencoded({ extended: true }));
 
-// 3. Static Assets (Command Center Dashboard, Widget JS, Demo)
+// 3. Block direct unauthenticated access to legacy public/estimations PDFs (SEC-06)
+app.use('/estimations', (_req, res) => {
+  res.status(403).json({ success: false, error: 'Forbidden: Estimation PDFs require authentication or a valid signed token.' });
+});
+
+// Static Assets (Command Center Dashboard, Widget JS, Demo)
 const publicDir = process.env.PUBLIC_DIR || (fs.existsSync('/var/www/chatgcm.in/public') ? '/var/www/chatgcm.in/public' : path.resolve(process.cwd(), 'public'));
 if (fs.existsSync(publicDir)) {
   app.use(express.static(publicDir, {
@@ -104,29 +115,86 @@ app.post('/api/admin/logout', (req, res) => {
   res.json({ success: true });
 });
 
-app.get('/api/admin/devices', requireAuth, (_req, res) => {
+app.get('/api/admin/devices', requireAuth, (req, res) => {
   ensureOtpSessionTables();
   const now = Math.floor(Date.now() / 1000);
   db.prepare('DELETE FROM admin_sessions WHERE expires_at IS NOT NULL AND expires_at < ?').run(now);
-  const devices = db.prepare('SELECT token_hash, token_preview, username, role, display_name, platform, device_id, device_label, ip_address, expires_at, last_active_at, created_at FROM admin_sessions ORDER BY last_active_at DESC').all();
+  const isSuperAdmin = req.user?.role === 'SUPER_ADMIN';
+  const devices = isSuperAdmin
+    ? db.prepare('SELECT token_hash, token_preview, user_id, username, role, display_name, platform, device_id, device_label, ip_address, expires_at, last_active_at, created_at FROM admin_sessions ORDER BY last_active_at DESC').all()
+    : db.prepare('SELECT token_hash, token_preview, user_id, username, role, display_name, platform, device_id, device_label, ip_address, expires_at, last_active_at, created_at FROM admin_sessions WHERE user_id = ? ORDER BY last_active_at DESC').all(req.user!.id);
   res.json({ success: true, devices });
 });
 
 app.post('/api/admin/devices/revoke', requireAuth, (req, res) => {
   ensureOtpSessionTables();
   const { token_hash, all } = req.body || {};
+  const isSuperAdmin = req.user?.role === 'SUPER_ADMIN';
   if (all) {
+    if (!isSuperAdmin) {
+      res.status(403).json({ success: false, error: 'Forbidden: Only SUPER_ADMIN can revoke all users\' sessions.' });
+      return;
+    }
     db.prepare('DELETE FROM admin_sessions').run();
   } else if (token_hash) {
-    db.prepare('DELETE FROM admin_sessions WHERE token_hash = ?').run(String(token_hash));
+    const targetHash = String(token_hash);
+    if (!isSuperAdmin) {
+      const targetRow = db.prepare('SELECT user_id FROM admin_sessions WHERE token_hash = ?').get(targetHash) as any;
+      if (targetRow && targetRow.user_id !== req.user!.id) {
+        res.status(403).json({ success: false, error: 'Forbidden: Cannot revoke another user\'s session.' });
+        return;
+      }
+      db.prepare('DELETE FROM admin_sessions WHERE token_hash = ? AND user_id = ?').run(targetHash, req.user!.id);
+    } else {
+      db.prepare('DELETE FROM admin_sessions WHERE token_hash = ?').run(targetHash);
+    }
   }
   res.json({ success: true });
 });
 
+// 4C. Private Estimation & Billing Document Endpoints (SEC-06)
+app.get('/api/documents/signed/:docId', (req, res) => {
+  const docId = String(req.params.docId || '').trim();
+  const exp = Number(req.query.exp || 0);
+  const sig = String(req.query.sig || '').trim();
+  const recipient = String(req.query.r || '').trim();
+  if (!docId || !exp || !sig || !verifySignedDocumentToken(docId, exp, sig, recipient)) {
+    res.status(403).json({ success: false, error: 'Forbidden: Invalid or expired document signature.' });
+    return;
+  }
+  const pdfPath = getPrivateEstimationPdfPath(docId);
+  if (!pdfPath || !fs.existsSync(pdfPath)) {
+    res.status(404).json({ success: false, error: 'Document not found.' });
+    return;
+  }
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.sendFile(pdfPath);
+});
+
+app.get('/api/documents/:docId/pdf', requireAuth, requireTenantScope, (req, res) => {
+  const docId = String(req.params.docId || '').trim();
+  if (req.user?.role !== 'SUPER_ADMIN') {
+    const q = db.prepare('SELECT website_id FROM quotations WHERE quote_number = ? OR id = ? LIMIT 1').get(docId, docId) as any;
+    if (q && q.website_id && q.website_id !== req.user?.tenantId) {
+      res.status(403).json({ success: false, error: 'Forbidden: Cross-tenant document access denied.' });
+      return;
+    }
+  }
+  const pdfPath = getPrivateEstimationPdfPath(docId);
+  if (!pdfPath || !fs.existsSync(pdfPath)) {
+    res.status(404).json({ success: false, error: 'Document not found.' });
+    return;
+  }
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.sendFile(pdfPath);
+});
+
 // 5. Protected Administrative & CRM Routes (Enforces Authentication & RBAC Tenant Scope)
 app.use('/api/crm', requireAuth, requireTenantScope, crmRouter);
-app.use('/api/admin/gcm-ai', requireAuth, gcmAiRouter);
-app.use('/api/admin', requireAuth, adminRouter);
+app.use('/api/admin/gcm-ai', requireAuth, requireTenantScope, gcmAiRouter);
+app.use('/api/admin', requireAuth, requireTenantScope, adminRouter);
 
 // Disable legacy demo.html storefront — redirect to login portal
 app.get('/demo.html', (_req, res) => {

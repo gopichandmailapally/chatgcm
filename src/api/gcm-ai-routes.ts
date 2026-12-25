@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Router } from 'express';
 import { registerDocAndDoubtRoutes } from './gcm-doc-doubts-routes.js';
+import { requireRole } from '../middleware/auth.js';
 import { analyzeCallWavDiagnostics, auditPendingRecordingsBatch, autoReplenishDoubtsIfLow, getAutonomousRecordingStats, runAutonomousPostCallReview } from '../ai/autonomous-call-trainer.js';
 import { db } from '../db/database.js';
 import {
@@ -340,13 +341,13 @@ gcmAiRouter.post('/lessons', (req, res) => {
   }
 });
 
-gcmAiRouter.post('/lessons/:id/review', (req, res) => {
+gcmAiRouter.post('/lessons/:id/review', requireRole(['SUPER_ADMIN', 'TENANT_ADMIN']), (req, res) => {
   try {
     const { status, reviewed_by } = req.body || {};
     if (status !== 'approved' && status !== 'rejected') {
       return res.status(400).json({ success: false, error: 'status must be approved or rejected' });
     }
-    const lesson = reviewTeachingLesson(req.params.id, status, reviewed_by || 'Owner');
+    const lesson = reviewTeachingLesson(String(req.params.id), status, reviewed_by || 'Owner');
     res.json({ success: true, lesson });
   } catch (err: any) {
     res.status(400).json({ success: false, error: err.message });
@@ -354,7 +355,7 @@ gcmAiRouter.post('/lessons/:id/review', (req, res) => {
 });
 
 // Milestone 2: Multilingual Knowledge & Bundles
-gcmAiRouter.post('/facts', (req, res) => {
+gcmAiRouter.post('/facts', requireRole(['SUPER_ADMIN', 'TENANT_ADMIN']), (req, res) => {
   try {
     const { fact_id, source_lesson_id, category, title, valid_from, valid_until, renderings, reviewed_by } = req.body || {};
     if (!title || !renderings) {
@@ -367,7 +368,7 @@ gcmAiRouter.post('/facts', (req, res) => {
   }
 });
 
-gcmAiRouter.post('/bundles/publish', (req, res) => {
+gcmAiRouter.post('/bundles/publish', requireRole(['SUPER_ADMIN', 'TENANT_ADMIN']), (req, res) => {
   try {
     const { published_by, notes } = req.body || {};
     const bundle = publishKnowledgeBundle(published_by || 'Owner', notes || '');
@@ -377,7 +378,7 @@ gcmAiRouter.post('/bundles/publish', (req, res) => {
   }
 });
 
-gcmAiRouter.post('/bundles/rollback', (req, res) => {
+gcmAiRouter.post('/bundles/rollback', requireRole(['SUPER_ADMIN', 'TENANT_ADMIN']), (req, res) => {
   try {
     const { bundle_version } = req.body || {};
     if (!bundle_version) return res.status(400).json({ success: false, error: 'bundle_version is required' });
@@ -1240,7 +1241,7 @@ gcmAiRouter.post('/regression/run', (req, res) => {
 });
 
 // Milestone 7: Deployment Gate & Emergency Stop
-gcmAiRouter.post('/deployment-gate/approve', (req, res) => {
+gcmAiRouter.post('/deployment-gate/approve', requireRole(['SUPER_ADMIN']), (req, res) => {
   try {
     const { approved_by, regression_run_id, live_calls_enabled, expires_days, notes } = req.body || {};
     if (!regression_run_id) {
@@ -1259,7 +1260,7 @@ gcmAiRouter.post('/deployment-gate/approve', (req, res) => {
   }
 });
 
-gcmAiRouter.post('/deployment-gate/emergency-stop', (req, res) => {
+gcmAiRouter.post('/deployment-gate/emergency-stop', requireRole(['SUPER_ADMIN']), (req, res) => {
   try {
     const enabled = Boolean(req.body?.enabled);
     const status = setEmergencyStop(enabled, req.body?.actor || 'Owner');
@@ -1331,7 +1332,7 @@ gcmAiRouter.get('/negotiation-rates', (_req, res) => {
   }
 });
 
-gcmAiRouter.put('/negotiation-rates/:id', (req, res) => {
+gcmAiRouter.put('/negotiation-rates/:id', requireRole(['SUPER_ADMIN', 'TENANT_ADMIN', 'SALES_MANAGER']), (req, res) => {
   try {
     const id = Number(req.params.id);
     const { max_rate_inr, min_rate_inr, bulk_sft_threshold, bulk_rate_inr, notes } = req.body || {};
@@ -2211,7 +2212,7 @@ gcmAiRouter.get('/approvals/stream', (req, res) => {
 });
 
 
-gcmAiRouter.post('/approvals/test', (req, res) => {
+gcmAiRouter.post('/approvals/test', requireRole(['SUPER_ADMIN', 'TENANT_ADMIN', 'SALES_MANAGER']), (req, res) => {
   try {
     const id = 'APP-TEST-' + Date.now().toString(36);
     const reason = String(req.body?.reason || 'Test Instant Notification: Customer requested 8% discount on 3mm SS316 Invisible Grill (Verify Web + Android Push)');
@@ -2234,14 +2235,14 @@ gcmAiRouter.post('/approvals/test', (req, res) => {
   }
 });
 
-gcmAiRouter.post('/approvals/broadcast', (req, res) => {
+gcmAiRouter.post('/approvals/broadcast', requireRole(['SUPER_ADMIN', 'TENANT_ADMIN', 'SALES_MANAGER']), (req, res) => {
   broadcastApprovalEvent('new_approval', req.body || {});
   res.json({ success: true, clients: approvalSseClients.size });
 });
 
-gcmAiRouter.post('/approvals/:id/decide', async (req, res) => {
+gcmAiRouter.post('/approvals/:id/decide', requireRole(['SUPER_ADMIN', 'TENANT_ADMIN', 'SALES_MANAGER']), async (req, res) => {
   try {
-    const { id } = req.params;
+    const id = String(req.params.id);
     const { decision, approved_rate, comments, device_id } = req.body || {};
     const status = String(decision || 'REJECTED').toUpperCase() === 'APPROVED' ? 'APPROVED' : 'REJECTED';
     const row = db.prepare('SELECT * FROM owner_approvals WHERE id = ?').get(id) as any;

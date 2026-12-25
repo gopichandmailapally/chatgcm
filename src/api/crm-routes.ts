@@ -24,8 +24,20 @@ import { getQuotationById, createQuotation } from '../crm/quotation-service.js';
 import { listPendingApprovals, decideOwnerApproval, subscribeApprovalsStream } from '../crm/approval-service.js';
 import { sendWhatsAppMessage, sendWhatsAppInteractiveButtons } from '../whatsapp/whatsapp-client.js';
 import { db } from '../db/database.js';
+import { requireRole, getEffectiveTenantId } from '../middleware/auth.js';
 
 export const crmRouter = Router();
+
+function assertLeadTenantAccess(req: any, leadId: string): { ok: boolean; status?: number; error?: string } {
+  const effectiveTenant = getEffectiveTenantId(req);
+  if (!effectiveTenant) return { ok: true };
+  const row = db.prepare('SELECT website_id FROM leads WHERE id = ?').get(leadId) as any;
+  if (!row) return { ok: false, status: 404, error: 'Lead not found' };
+  if (row.website_id && row.website_id !== effectiveTenant) {
+    return { ok: false, status: 403, error: `Forbidden: Cross-tenant lead access denied for tenant '${effectiveTenant}'.` };
+  }
+  return { ok: true };
+}
 
 // ── 1. Executive Business Analytics ──────────────────────────────────────────
 crmRouter.get('/analytics', (req, res) => {
@@ -54,7 +66,7 @@ crmRouter.get('/leads', (req, res) => {
     const stage = req.query.stage as string | undefined;
     const search = req.query.search as string | undefined;
     const zone = req.query.zone as string | undefined;
-    const websiteId = req.query.websiteId as string | undefined;
+    const websiteId = getEffectiveTenantId(req, req.query.websiteId as string) || undefined;
     const city = req.query.city as string | undefined;
     const limit = req.query.limit ? Number(req.query.limit) : 100;
 
@@ -71,7 +83,7 @@ crmRouter.get('/leads/pillar/:pillar', (req, res) => {
     const stage = req.query.stage as string | undefined;
     const search = req.query.search as string | undefined;
     const zone = req.query.zone as string | undefined;
-    const websiteId = req.query.websiteId as string | undefined;
+    const websiteId = getEffectiveTenantId(req, req.query.websiteId as string) || undefined;
     const city = req.query.city as string | undefined;
     const limit = req.query.limit ? Number(req.query.limit) : 100;
 
@@ -152,6 +164,8 @@ crmRouter.get('/alerts/no-whatsapp', (req, res) => {
 
 crmRouter.post('/leads/:id/update-whatsapp', async (req, res) => {
   try {
+    const access = assertLeadTenantAccess(req, req.params.id);
+    if (!access.ok) return res.status(access.status!).json({ success: false, error: access.error });
     const { whatsappNumber, performedBy } = req.body;
     if (!whatsappNumber) {
       res.status(400).json({ success: false, error: 'WhatsApp number is required' });
@@ -164,10 +178,13 @@ crmRouter.post('/leads/:id/update-whatsapp', async (req, res) => {
   }
 });
 
-crmRouter.post('/leads/:id/dispatch-quotation', async (req, res) => {
+crmRouter.post('/leads/:id/dispatch-quotation', requireRole(['SUPER_ADMIN', 'TENANT_ADMIN', 'SALES_MANAGER']), async (req, res) => {
   try {
+    const leadId = String(req.params.id);
+    const access = assertLeadTenantAccess(req, leadId);
+    if (!access.ok) return res.status(access.status!).json({ success: false, error: access.error });
     const result = await dispatchQuotationToLead({
-      leadId: req.params.id,
+      leadId,
       ...req.body
     });
     res.json(result);
@@ -178,6 +195,8 @@ crmRouter.post('/leads/:id/dispatch-quotation', async (req, res) => {
 
 crmRouter.post('/leads/:id/dispatch-shipment', async (req, res) => {
   try {
+    const access = assertLeadTenantAccess(req, req.params.id);
+    if (!access.ok) return res.status(access.status!).json({ success: false, error: access.error });
     const lead = await dispatchShipment({
       leadId: req.params.id,
       ...req.body
@@ -191,6 +210,8 @@ crmRouter.post('/leads/:id/dispatch-shipment', async (req, res) => {
 // ── 4. Pipeline Stage Advancement ────────────────────────────────────────────
 crmRouter.patch('/leads/:id/stage', (req, res) => {
   try {
+    const access = assertLeadTenantAccess(req, req.params.id);
+    if (!access.ok) return res.status(access.status!).json({ success: false, error: access.error });
     const { stage, notes, performedBy } = req.body;
     const lead = updatePipelineStage(req.params.id, stage, notes, performedBy || 'ADMIN');
     res.json({ success: true, lead });
@@ -350,14 +371,16 @@ crmRouter.post('/leads/:id/send-whatsapp', async (req, res) => {
 // ── 11. Quotations Integration ───────────────────────────────────────────────
 crmRouter.get('/quotations', (req, res) => {
   try {
+    const effectiveTenant = getEffectiveTenantId(req, req.query.websiteId as string);
     const quotes = db.prepare(`
       SELECT q.*, l.customer_name, l.phone, l.city, w.brand_name
       FROM quotations q
       LEFT JOIN leads l ON q.lead_id = l.id
       LEFT JOIN websites w ON q.website_id = w.id
+      WHERE (? IS NULL OR q.website_id = ?)
       ORDER BY q.created_at DESC
       LIMIT 100
-    `).all();
+    `).all(effectiveTenant, effectiveTenant);
     res.json({ success: true, quotations: quotes });
   } catch (error: any) {
     res.status(500).json({ success: false, error: error.message });
@@ -366,9 +389,14 @@ crmRouter.get('/quotations', (req, res) => {
 
 crmRouter.get('/quotations/:id', (req, res) => {
   try {
-    const quote = getQuotationById(req.params.id);
+    const quote = getQuotationById(req.params.id) as any;
     if (!quote) {
       res.status(404).json({ success: false, error: 'Quotation not found' });
+      return;
+    }
+    const effectiveTenant = getEffectiveTenantId(req);
+    if (effectiveTenant && quote.website_id && quote.website_id !== effectiveTenant) {
+      res.status(403).json({ success: false, error: 'Forbidden: Cross-tenant quotation access denied.' });
       return;
     }
     res.json({ success: true, quotation: quote });
@@ -421,7 +449,7 @@ crmRouter.get('/approvals', (req, res) => {
   }
 });
 
-crmRouter.post('/approvals/:id/decision', (req, res) => {
+crmRouter.post('/approvals/:id/decision', requireRole(['SUPER_ADMIN', 'TENANT_ADMIN', 'SALES_MANAGER']), (req, res) => {
   try {
     const { approved, comments, deviceId } = req.body;
     const headerDeviceId = req.headers['x-device-id'] as string;
@@ -429,7 +457,7 @@ crmRouter.post('/approvals/:id/decision', (req, res) => {
     const approverUser = (req as any).user?.username || 'Owner / Managing Director';
 
     const approval = decideOwnerApproval(
-      req.params.id, 
+      String(req.params.id), 
       approved ? 'APPROVED' : 'REJECTED', 
       comments, 
       approverUser, 
@@ -441,7 +469,7 @@ crmRouter.post('/approvals/:id/decision', (req, res) => {
   }
 });
 
-crmRouter.get('/devices', (req, res) => {
+crmRouter.get('/devices', requireRole(['SUPER_ADMIN']), (req, res) => {
   try {
     const devices = db.prepare('SELECT device_id, device_name, device_type, owner_name, registered_at, is_active FROM authorized_devices').all();
     res.json({ success: true, devices });
